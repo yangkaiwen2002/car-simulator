@@ -1,0 +1,9 @@
+# Myracing MCL40 • independent game tune; not team telemetry
+[formula26]
+mass = 787
+power = 760
+grip = 1.733
+downforce = 3.92
+drag = 1.023
+final-drive = 4.54
+steering-rate = 1.98

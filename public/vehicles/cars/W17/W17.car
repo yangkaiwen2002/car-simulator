@@ -1,0 +1,9 @@
+# Myracing W17 • independent game tune; not team telemetry
+[formula26]
+mass = 789
+power = 782
+grip = 1.704
+downforce = 3.66
+drag = 0.989
+final-drive = 4.39
+steering-rate = 2.01

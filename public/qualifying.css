@@ -18,7 +18,7 @@
 .q-options label { margin:0; min-width:0 }
 .q-options select { min-width:0; text-overflow:ellipsis; padding:11px 8px; border-radius:7px }
 #q-seat { border-left-width:4px }
-#q-live { font-family:Arial,"PingFang SC",sans-serif; font-variant-numeric:tabular-nums; font-weight:600; --timing-bg:#0a101ce8 }
+#q-live,#race-live { font-family:Arial,"PingFang SC",sans-serif; font-variant-numeric:tabular-nums; font-weight:600; --timing-bg:#0a101ce8 }
 .q-tower,.q-driver { position:absolute; top:64px; border-radius:4px 13px 4px 4px; background:var(--timing-bg); box-shadow:0 6px 24px #04091538,inset 0 0 0 1px #ffffff12; overflow:hidden; backdrop-filter:blur(10px) }
 .q-tower { left:22px; width:250px }
 .q-header { width:100%; display:flex; gap:12px; align-items:center; padding:0 10px 0 0; background:linear-gradient(105deg,#232b3b,#0c101b); color:white }
@@ -41,8 +41,8 @@
 .q-row:nth-child(even) { background:#ffffff06 }
 .q-name { border-left:4px solid var(--team); padding-left:7px; font-size:14px; font-weight:800; letter-spacing:.25px }
 .q-name em { display:inline-block; font:700 10px Arial,sans-serif; margin-left:5px; background:#152135; color:white; padding:1px 3px; border-radius:3px; vertical-align:middle }
-#q-rows .q-name { display:flex; align-items:center; height:23px }
-#q-rows .q-name em { display:none }
+:is(#q-rows,#r-rows) .q-name { display:flex; align-items:center; height:23px }
+:is(#q-rows,#r-rows) .q-name em { display:none }
 .q-rank { text-align:center; font:bold italic 14px Arial; color:#c4cddd }
 .q-row small { display:block; margin-top:2px; font:500 10px/1.1 Arial,sans-serif; letter-spacing:0; color:#abb9ce }
 .q-detail { font-size:12px; line-height:1.2; white-space:nowrap }
@@ -81,7 +81,7 @@
 .q-record { padding:8px 0 }
 .q-record b { color:white; font-size:12px }
 .qualifying .key-hints,.qualifying .career-chip,.qualifying #skill-hud,.qualifying [data-control=rewind],.qualifying .drive-intro { display:none }
-.qualifying.compact-hud #q-rows,.qualifying.compact-hud .q-title,.qualifying.compact-hud .q-record { display:none }
+.qualifying.compact-hud :is(#q-rows,#r-rows),.qualifying.compact-hud .q-title,.qualifying.compact-hud .q-record { display:none }
 #q-results { width:min(620px,96vw); font-variant-numeric:tabular-nums }
 #q-results h2 { font-style:italic; margin-bottom:8px }
 #q-summary { margin:6px 0 16px }
@@ -118,7 +118,7 @@
  .q-header { gap:4px; padding-right:5px }
  .q-header strong { font-size:14px }
  .q-mark[data-state] { font-size:9px; padding:2px 4px }
- #q-rows .q-name { height:16px }
+ :is(#q-rows,#r-rows) .q-name { height:16px }
  #q-setup .q-options { grid-template-columns:1fr }
  .q-options select { margin-top:4px }
  #q-results { padding:18px 12px }
@@ -148,5 +148,89 @@
 @media(max-height:445px) {
  .qualifying .minimap-card { display:none }
  .qualifying .cluster { margin-left:auto; transform:scale(.78); transform-origin:bottom right }
- .qualifying #q-rows .q-row:not(.q-me):not(.q-leader) { display:none }
+ .qualifying :is(#q-rows,#r-rows) .q-row:not(.q-me):not(.q-leader) { display:none }
+}
+
+.weekend-options { margin-top:12px }
+#race-open { padding:0; text-align:left }
+#r-laps { font-size:16px; white-space:nowrap }
+#r-change { font-size:13px; margin-left:auto }
+.up { color:#57f0b2 }
+.danger { color:#ff7879 }
+#start-lights { display:flex; gap:7px; position:absolute; left:50%; top:13%; transform:translateX(-50%); background:#070910ee; border:1px solid #e6eeff33; border-radius:12px; padding:10px 13px; box-shadow:0 8px 32px #0006 }
+#start-lights i { width:clamp(16px,3.4vw,48px); aspect-ratio:1; background:#301419; border-radius:50%; box-shadow:inset 0 2px 4px black; border:2px solid #000 }
+#start-lights i.lit { background:radial-gradient(#ff857a 0%,#ff2815 50%,#d70e05 100%); box-shadow:0 0 16px #ff100066 }
+#pit-wall { inset:0; width:100%; height:100%; max-width:none; max-height:none; margin:0; padding:clamp(14px,3.6vw,58px); border:none; border-radius:0; background:linear-gradient(90deg,#070d18ad 0%,#07101d20 42%,#050712dd 73%),linear-gradient(#080d19c2,transparent 40%,#070c18ec 93%); color:#fff; font-variant-numeric:tabular-nums; backdrop-filter:none }
+#pit-wall::backdrop { background:none; backdrop-filter:none }
+#pit-wall[open] { display:grid; gap:clamp(12px,2.2vw,32px); grid-template-columns:minmax(0,1fr) minmax(365px,34%); grid-template-rows:minmax(0,1fr) auto }
+.pit-main { display:flex; flex-direction:column; min-width:0 }
+.pit-bar { display:flex; align-items:center; gap:16px; font-size:12px; font-weight:700; letter-spacing:1.5px }
+.pit-bar b { font:bold italic 22px Arial; background:#e93020; border-radius:3px 10px 3px 3px; padding:6px 16px }
+.pit-bar span:last-child { color:#e0e7f1; border-left:1px solid #fff5; padding-left:16px }
+.pit-info { margin-top:clamp(12px,4vh,60px) }
+#pit-title { font-size:clamp(20px,2.5vw,46px); margin:0 0 8px }
+.pit-clock { display:flex; align-items:center; gap:16px; font-size:14px }
+.pit-clock strong { font:bold 32px Arial; color:#ffb077 }
+.pit-telemetry { margin-top:auto }
+.pit-data { display:flex; gap:clamp(20px,4vw,78px); font-size:12px; color:#cdd5e7; padding-left:18px; border-left:4px solid var(--team) }
+.pit-data strong { display:block; font:bold clamp(20px,2.3vw,40px) Arial; margin-top:5px; color:white }
+.pit-data .danger { color:#ff7879 }
+#pit-news { color:#fff; font-size:14px; margin:18px 0 0 }
+#pit-news::before { content:'最新圈速'; margin-right:12px; font-size:11px; color:#a8bbd0 }
+.pit-timing { display:flex; flex-direction:column; overflow:hidden; border-radius:4px 15px 4px 4px; background:#0b111def; border:1px solid #ffffff22 }
+.pit-heading { display:flex; align-items:center; justify-content:space-between; background:linear-gradient(110deg,#293247,#161e30); padding:14px 16px; border-bottom:2px solid #ec392a }
+.pit-heading span { color:#ccd4e7; font-size:12px }
+#pit-rows { overflow:auto; scrollbar-width:thin; scrollbar-color:#596376 #111626 }
+#pit-rows .q-row { grid-template-columns:24px minmax(0,1fr) 72px 55px; padding:6px 10px }
+#pit-rows .q-name { font-size:13px }
+#pit-rows .q-gap { font-size:11px; opacity:.8 }
+.pit-actions { grid-column:1/-1; display:flex; align-items:center; gap:8px; border-top:1px solid #fff3; padding-top:18px }
+.pit-actions button { padding:13px 18px; border-radius:7px; font-weight:700; font-size:13px; white-space:nowrap; background:#ffffff12 }
+.pit-actions button:hover { background:#ffffff28 }
+#pit-rates { margin-left:auto; display:flex; padding:3px; border-radius:7px; background:#070b16 }
+#pit-rates button { background:transparent; padding:10px 14px; color:#aab5c7 }
+#pit-rates [aria-pressed=true] { background:#e3ebfa; color:#101625 }
+#pit-go { background:var(--grad); min-width:150px; justify-content:center }
+#pit-go:disabled { cursor:default }
+@media(max-width:960px),(max-height:600px){
+ #pit-wall { padding:14px }
+ #pit-wall[open] { grid-template-columns:1fr minmax(334px,40%); gap:12px }
+ .pit-actions { gap:5px; padding-top:10px }
+ .pit-actions button,#pit-rates button { font-size:11px; padding:10px 9px }
+ #pit-go { min-width:auto }
+ .pit-info { margin-top:12px }
+ .pit-clock strong { font-size:23px }
+ .pit-bar,.pit-clock,#pit-news { font-size:11px }
+ #pit-news { margin-top:9px }
+ .pit-data { gap:14px; padding-left:10px }
+ #pit-rows .q-row { padding:4px; font-size:11px; grid-template-columns:20px 1fr 60px 46px }
+ #pit-rows .q-name { font-size:11px }
+ .pit-heading { padding:9px 12px; font-size:13px }
+ #r-laps { font-size:12px }
+}
+@media(max-width:720px){
+ #pit-wall[open] { display:flex; flex-direction:column; gap:10px }
+ .pit-main { min-height:36dvh }
+ .pit-timing { flex:auto; min-height:140px }
+ .pit-data { justify-content:space-between }
+ .pit-actions { flex-wrap:wrap }
+ .pit-actions>button { flex:auto }
+ #pit-go,#pit-skip { flex:1 0 40% }
+ #pit-rates button { padding:7px }
+ .pit-bar { gap:10px }
+ .pit-bar b { font-size:16px }
+ .pit-clock strong { font-size:19px }
+ #pit-title { margin-bottom:2px }
+ .q-result-buttons { gap:4px; flex-wrap:wrap }
+ .q-result-buttons button { padding:10px 6px; min-width:40% }
+ #session-choice button { padding:10px 2px; font-size:12px }
+ #start-lights { top:27% }
+}
+.proximity { position:absolute; top:58%; height:36px; width:17px; background:#ff612c; clip-path:polygon(0 50%,100% 0,100% 25%,50% 50%,100% 75%,100% 100%); filter:drop-shadow(0 0 4px black) }
+#near-left { left:22% }
+#near-right { right:22%; transform:scaleX(-1) }
+@media(max-width:720px){
+ #near-left { left:7% }
+ #near-right { right:7% }
+ .filter-tabs button { padding-inline:7px }
 }

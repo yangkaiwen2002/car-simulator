@@ -22,7 +22,7 @@ for(const car of CARS)test(`${car.id}: cockpit and front wheels agree with vehic
   const steering=new THREE.Group(),mount=new THREE.Group();source.add(mount);mount.add(steering);
   if(config.steering)mount.rotation.set(...config.steering.rotation.map(v=>v*Math.PI/180));
   const wheels=[true,true,false,false].map(front=>{const pivot=new THREE.Group(),spin=new THREE.Group();source.add(pivot);pivot.add(spin);return {pivot,spin,front,radius:.3};});
-  if(car.format==='gltf')updateGltfWheels(wheels,steering,state,1/120,GLTF_STEERING_AXES[car.id]);
+  if((car.format==='gltf'||car.design))updateGltfWheels(wheels,steering,state,1/120,GLTF_STEERING_AXES[car.id]);
   else updateJoeWheels(wheels,steering,config.steering,specs.maxSteer,state,1/120);
   source.updateMatrixWorld(true);
   for(const wheel of wheels){
@@ -30,7 +30,7 @@ for(const car of CARS)test(`${car.id}: cockpit and front wheels agree with vehic
    if(wheel.front)assert.ok(heading.x*input<0,'both front tires point toward the turn');
    else assert.equal(heading.x,0,'rear tires remain straight');
   }
-  const rimTop=car.format==='gltf'?new THREE.Vector3(0,0,.18):new THREE.Vector3(0,.18,0);
+  const rimTop=(car.format==='gltf'||car.design)?new THREE.Vector3(0,0,.18):new THREE.Vector3(0,.18,0);
   rimTop.applyMatrix4(steering.matrixWorld);
   assert.ok(rimTop.x*input<0,'top of cockpit wheel must move left for A, right for D, even in reverse');
  }

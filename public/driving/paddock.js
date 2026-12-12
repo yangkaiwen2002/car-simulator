@@ -23,9 +23,13 @@ export function addPaddock({info,forest,box,toWorld,start,world,metal,dark,white
   put(width,1.45,.62,0,6,0,sign);
   put(width,.12,.8,0,5.24,0,dark);
   put(width,.12,.8,0,6.78,0,metal);
-  const led=new THREE.MeshBasicMaterial({color:'#38feb2',toneMapped:false});
-  put(3.9,.68,.51,0,4.88,0,dark);
-  for(let i=-2;i<=2;i++)put(.38,.36,.1,i*.7,4.88,-.28,led);
+  const lamps=Array.from({length:5},()=>new THREE.MeshBasicMaterial({toneMapped:false}));
+  put(4.15,1.08,.51,0,4.68,0,dark);
+  for(let i=0;i<5;i++)for(const y of [4.46,4.9])put(.39,.35,.12,(i-2)*.775,y,-.29,lamps[i]);
+  function startLights(countdown){
+    lamps.forEach((m,i)=>m.color.set(countdown==null?'#38feb2':countdown>0&&countdown<=5.65-i?'#ff1710':'#27181a'));
+  }
+  startLights(null);
   for(const side of [-1,1]){
     const lateral=side*width/2;
     const p=toWorld(lateral,0);
@@ -33,7 +37,7 @@ export function addPaddock({info,forest,box,toWorld,start,world,metal,dark,white
     put(.62,1.5,.76,lateral,.75,0,dark);
     world.addStatic({x:p.x,z:p.z,hx:.31,hz:.38,yaw:start.yaw,kind:'计时门架'});
   }
-  if(forest)return;
+  if(forest)return startLights;
 
   const orange=new THREE.MeshStandardMaterial({color:'#ff5b24'});
   for(let i=0;i<12;i++){
@@ -73,4 +77,5 @@ export function addPaddock({info,forest,box,toWorld,start,world,metal,dark,white
     put(1.65,1.1,.05,offset+.82*side,h-.59,ahead,[orange,white,dark][i%3]);
     put(1.65,.13,.06,offset+.82*side,h-.93,ahead,metal);
   }
+  return startLights;
 }

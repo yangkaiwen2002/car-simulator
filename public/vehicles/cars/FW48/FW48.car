@@ -1,0 +1,9 @@
+# Myracing FW48 • independent game tune; not team telemetry
+[formula26]
+mass = 793
+power = 758
+grip = 1.687
+downforce = 3.36
+drag = 0.957
+final-drive = 4.26
+steering-rate = 2.0

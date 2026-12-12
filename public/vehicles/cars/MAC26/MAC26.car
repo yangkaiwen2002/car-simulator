@@ -1,0 +1,9 @@
+# Myracing MAC26 • independent game tune; not team telemetry
+[formula26]
+mass = 797
+power = 739
+grip = 1.691
+downforce = 3.56
+drag = 1.024
+final-drive = 4.52
+steering-rate = 1.94

@@ -8,7 +8,7 @@ test('garage search accepts case, whitespace, full-width input and multiple term
  assert.equal(searchCars(CARS,'ＭＣＬ３９')[0]?.id,'MCL39');
  assert.ok(searchCars(CARS,'方程式').length>=3);
  assert.deepEqual(searchCars(CARS,'missing-car'),[]);
- assert.equal(searchCars(CARS,'   ').length,14);
+ assert.equal(searchCars(CARS,'   ').length,25);
  assert.equal(searchCars(carsInCollection('classic'),'MCL39').length,0);
 });
 

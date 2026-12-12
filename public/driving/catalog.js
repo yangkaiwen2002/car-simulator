@@ -1,3 +1,5 @@
+import {CONSTRUCTORS} from './constructors.js';
+
 export const CARS = [
  {id:'MCL39',year:2025,brand:'McLAREN F1 TEAM',name:'MCL39',era:'游戏增强调校',category:'sports',type:'F1 方程式 / 中置后驱',color:'#ff8700',accent:'#ffad47',description:'迈凯伦 MCL39，木瓜橙与黑色涂装。独立社区车身模型，补全可操作方向盘与实时仪表。相对本游戏 RB19，动力提升 25%，极速和弯道能力约提升 20–30%；这些是游戏增强参数，并非真实车队性能数据。',drive:'RWD',format:'gltf',model:'model.glb',formula:true,modelLength:5.6,eye:[0,.87,.02],cabin:'中央单座 · Halo · 补全赛车方向盘',quality:'shunqi 社区 MCL39 · 座舱近似补全 · 增强调校',audioPath:'./vehicles/cars/EF/engine.wav'},
  {id:'W33',year:2026,brand:'MERCEDES · GALAXY CONCEPT',name:'W33',era:'原创幻想赛车 · 动力 +90%',category:'sports',type:'银河方程式 / 中置后驱',color:'#b9d3de',accent:'#54f7de',description:'银色星河与青绿流光。1396.5 kW 幻想动力、更强下压力和长齿比，带来高速而顺滑的过弯体验。基于社区方程式底盘的原创概念车，非奔驰官方车型。',drive:'RWD',format:'gltf',model:'../RB19/model.glb',formula:true,modelLength:5.6,eye:[0,.8,.04],cabin:'中央单座 · 银河座舱 · 实时方向盘仪表',quality:'原创 W33 涂装 · RB19 衍生底盘 · 幻想调校',audioPath:'./vehicles/cars/EF/engine.wav'},
@@ -13,7 +15,36 @@ export const CARS = [
   {id:'CS',brand:'PORSCHE',name:'911 Club Sport',era:'3.2 · 水平对置六缸',category:'sports',type:'德系经典 / 后置后驱',color:'#dedcd1',accent:'#d3c49d',description:'熟悉的圆形车灯，独特的后置引擎布局。用更纯粹的方式感受街道。',drive:'RWD',viewOffset:[0,-.045,.12],cabin:'左舵 · 基础一体式座舱',quality:'一体式车身与基础内饰'},
   {id:'TL2',brand:'TOYOTA',name:'Corolla Levin',era:'AE86 · 1.6',category:'sports',type:'日系轻跑 / 前置后驱',color:'#e4e1d5',accent:'#d3cab1',description:'轻量车身与自然吸气引擎。每一次转向，都让城市的小路更有意思。',drive:'RWD',viewOffset:[0,-.035,.14],cabin:'左舵 · 经典日系座舱',quality:'独立车身与座舱模型'},
   {id:'MC',brand:'MINI',name:'Cooper S',era:'1.6 · 六速',category:'daily',type:'城市钢炮 / 前置前驱',color:'#214d46',accent:'#b3c7aa',description:'紧凑的车身，活跃的动力。让通勤的街区，多一点驾驶乐趣。',drive:'FWD',viewOffset:[0,-.025,.12],cabin:'左舵 · 基础一体式座舱',quality:'一体式车身与基础内饰'},
+  ...CONSTRUCTORS.map(design=>({
+    design,id:design.id,year:2026,brand:design.team,name:design.name||design.id,
+    era:design.style,category:'grid',type:design.zh+' / 方程式',color:design.colors[0],accent:design.colors[2],
+    description:design.team+' · '+design.partner+'。'+design.style+'。独立车身与游戏调校，非车队官方模型或实测参数。',
+    drive:'RWD',format:'formula26',formula:true,modelLength:5.22,eye:[0,.853,.026],
+    cabin:'中央单座 · 动态方向盘仪表',quality:'Myracing 独立建模 · 2026 赛季',audioPath:'./vehicles/cars/EF/engine.wav',
+  })),
 ];
+
+function formulaConfig(t){
+  const engine={mass:150,position:[0,-.8,.28],'max-power':t.power*1000,displacement:.0016,'rpm-limit':15000,'start-rpm':3500};
+  const curve=[[3500,240],[5000,340],[7000,490],[9000,600],[10500,645],[12000,585],[13500,515],[15000,450]];
+  curve.forEach(([rpm,nm],i)=>engine['torque-curve-'+i]=[rpm,nm*t.power/735]);
+  const transmission={gears:8,'gear-ratio-r':-3};
+  [3.2,2.55,2.1,1.78,1.56,1.4,1.27,1.15].forEach((ratio,i)=>transmission['gear-ratio-'+(i+1)]=ratio);
+  const config={engine,transmission,
+    chassis:{mass:t.mass-165,position:[0,-.09,.255],'tire-grip':t.grip,downforce:t.downforce,
+      'steering-rate':t['steering-rate'],'yaw-inertia':1570},
+    'fuel-tank':{volume:20,'fuel-density':.75,position:[0,-.1,.4]},
+    'differential-rear':{'final-drive':t['final-drive']},
+    'wing-main':{'frontal-area':1.5,'drag-coefficient':t.drag},
+  };
+  for(const id of ['fl','fr','rl','rr']){
+    const front=id[0]==='f',key='wheel.'+id;
+    config[key]={position:[id[1]==='l'?-.812:.812,front?1.69:-1.74,.364],steering:front?36:0};
+    config[key+'.tire']={size:front?[305,41,18]:[380,33,18]};
+    config[key+'.brake']={friction:.4,'max-pressure':24000000,area:.003,radius:.165,bias:front?1:.7};
+  }
+  return config;
+}
 
 export function parseCar(text){
   const out={};let current={};
@@ -24,7 +55,7 @@ export function parseCar(text){
     const key=line.slice(0,i).trim(),value=line.slice(i+1).trim();
     current[key]=value.includes(',')?value.split(',').map(v=>isNaN(Number(v.trim()))?v.trim():Number(v.trim())):(!isNaN(Number(value))?Number(value):value);
   }
-  return out;
+  return out.formula26?formulaConfig(out.formula26):out;
 }
 export function tireDimensions(size){
  const [mm,aspect,inches]=size;return {radius:inches*.0254/2+mm/1000*aspect/100,width:mm/1000,rim:inches*.0254};

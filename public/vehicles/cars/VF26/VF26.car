@@ -1,0 +1,9 @@
+# Myracing VF26 • independent game tune; not team telemetry
+[formula26]
+mass = 795
+power = 752
+grip = 1.716
+downforce = 3.71
+drag = 1.053
+final-drive = 4.51
+steering-rate = 1.96

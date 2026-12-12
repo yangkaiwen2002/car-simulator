@@ -1,0 +1,9 @@
+# Myracing A526 • independent game tune; not team telemetry
+[formula26]
+mass = 786
+power = 743
+grip = 1.715
+downforce = 3.81
+drag = 1.058
+final-drive = 4.61
+steering-rate = 2.02
