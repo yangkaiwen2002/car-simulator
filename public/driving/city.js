@@ -1,6 +1,8 @@
 import * as THREE from '../vendor/three.module.min.js';
-import {addAtmosphere} from './atmosphere.js';
-import {surface,paintedMap as canvasTexture} from './surfaces.js';
+import {addAtmosphere} from './atmosphere.js?v=0.15.0';
+import {plantTrees} from './landscape.js';
+import {polishedFloor} from './showroom.js';
+import {roadMaterial,paintedMap as canvasTexture} from './surfaces.js?v=0.15.0';
 import {createCollisionWorld} from './collision.js';
 import {createProps} from './props.js';
 export const STREETS=[-240,-160,-80,0,80,160,240];
@@ -16,25 +18,6 @@ function facade(kind,seed){
  if(rnd()>.45){c.fillStyle='#bbc0b652';c.fillRect(x+2,27,8,70);}c.fillStyle=kind===4?'#b9c4c4':'#ded6c2';c.fillRect(x+18,25,2,74);c.fillRect(x,58,39,2);c.fillRect(x-3,100,46,4);c.fillStyle='#151c2633';c.fillRect(x-3,104,46,6);}
  });
 }
-let crown;
-export function foliage(){
- // Branch clusters break up the outline and vary leaf density towards the edges.
- return crown??=canvasTexture(256,256,ctx=>{
-  const rnd=random(765);
-  for(let i=0;i<186;i++){
-   const a=rnd()*Math.PI*2, r=Math.sqrt(rnd());
-   const x=128+Math.cos(a)*r*97,y=128+Math.sin(a)*r*105;
-   const light=27+12*rnd()+.06*(128-y);
-   for(let j=0;j<74;j++){
-    const angle=rnd()*Math.PI*2,spread=rnd()*23;
-    ctx.fillStyle='hsl('+(74+rnd()*26)+' 36% '+(light+10*rnd()-j*.12)+'%)';
-    ctx.beginPath();
-    ctx.ellipse(x+Math.cos(angle)*spread,y+Math.sin(angle)*spread,1.4+rnd()*3,1+rnd()*2,angle,0,Math.PI*2);
-    ctx.fill();
-   }
-  }
- });
-}
 export function createCity(){
  const scene=new THREE.Scene();scene.background=new THREE.Color('#a8c9e0');scene.fog=new THREE.FogExp2('#b9d0df',.00155);
  const hemi=new THREE.HemisphereLight('#cce5ff','#696448',1.6);scene.add(hemi);
@@ -42,12 +25,10 @@ export function createCity(){
  const geoGroup=new THREE.Group();scene.add(geoGroup);const props=createProps(scene);const obstacles=[];const world=createCollisionWorld();const solid=(x,z,hx,hz,kind)=>world.addStatic({x,z,hx,hz,kind});
  const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
  const atmosphere=addAtmosphere(scene,sun,hemi,{heading:Math.PI,relief:.62});
- const roadTex=surface('street');
- roadTex.repeat.set(72,72);
  const batches=new Map();
  const box=(w,h,d,x,y,z,material)=>{if(!batches.has(material))batches.set(material,[]);batches.get(material).push({w,h,d,x,y,z});};
- box(600,.15,600,-10,-.085,0,new THREE.MeshStandardMaterial({map:roadTex,roughness:.8,bumpMap:roadTex,bumpScale:.014}));
- const curbMat=mat('#a9aaa4'),sidewalkMat=mat('#c7c5b8'),white=mat('#e4e2cd'),yellow=mat('#ded099'),bark=mat('#6c6655'),leaf=mat('#617951'),metal=mat('#5b6364'),grass=mat('#7b9154');
+ box(600,.15,600,-10,-.085,0,roadMaterial('street'));
+ const curbMat=mat('#a9aaa4'),sidewalkMat=mat('#c7c5b8'),white=mat('#e4e2cd'),yellow=mat('#ded099'),metal=mat('#5b6364'),grass=mat('#7b9154');
  const markings=[];const placeMark=(x,z,w,d)=>markings.push({x,z,w,d});
  for(const x of STREETS)for(let z=-276;z<=276;z+=8){if(STREETS.some(i=>Math.abs(z-i)<13))continue;placeMark(x-3.6,z,.10,3.3);placeMark(x+3.6,z,.10,3.3);placeMark(z,x-3.6,3.3,.10);placeMark(z,x+3.6,3.3,.10);for(const offset of [-.18,.18]){box(.09,.012,6,x+offset,.012,z,yellow);box(6,.012,.09,z,.012,x+offset,yellow);}}
  for(const x of STREETS)for(const z of STREETS){for(let k=-7;k<=7;k+=2){placeMark(x+k,z-12,1,3);placeMark(x+k,z+12,1,3);placeMark(x-12,z+k,3,1);placeMark(x+12,z+k,3,1);}placeMark(x+4.8,z+16,7,.3);placeMark(x-4.8,z-16,7,.3);}
@@ -97,9 +78,7 @@ export function createCity(){
  }
  // Place waterfront trees before constructing the instanced canopy.
  for(let z=-268;z<280;z+=20)tree(286,z,1.2);
- const trunkGeo=new THREE.CylinderGeometry(.12,.23,1,7),leafGeo=new THREE.PlaneGeometry(1,1);
- const canopy=new THREE.InstancedMesh(leafGeo,new THREE.MeshStandardMaterial({map:foliage(),alphaTest:.45,side:THREE.DoubleSide,roughness:1}),trees.length*9),trunks=new THREE.InstancedMesh(trunkGeo,bark,trees.length);
- trees.forEach((p,i)=>{dummy.rotation.set(0,0,0);dummy.position.set(p.x,2.25*p.s,p.z);dummy.scale.set(p.s,4.5*p.s,p.s);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);for(let j=0;j<9;j++){const ring=Math.floor(j/3),angle=j*Math.PI*2/3;dummy.position.set(p.x+Math.sin(angle)*.7,4.1*p.s+ring*.65,p.z+Math.cos(angle)*.7);dummy.rotation.set(.12*(j%2),angle+ring*.5,0);dummy.scale.set((4.5-ring*.5)*p.s,(4.7-ring*.4)*p.s,1);dummy.updateMatrix();canopy.setMatrixAt(i*9+j,dummy.matrix);}});canopy.castShadow=trunks.castShadow=true;geoGroup.add(canopy,trunks);dummy.rotation.set(0,0,0);
+ plantTrees(geoGroup,trees.map(p=>({x:p.x,y:.08,z:p.z,h:p.s*7.7})),rnd,.12);
  // Small-scale street furniture gives the cockpit a readable sense of speed.
  for(const x of STREETS)for(const z of STREETS){
    for(const side of [-1,1]){
@@ -155,16 +134,29 @@ export function createGarage(){
    }
    for(let i=0;i<120;i++){ctx.fillStyle=i%10?'#a0adbf':'#ffba74';ctx.fillRect(199,-.65,i%10?3:11,1.3);ctx.rotate(Math.PI/60);}
  });
- const floor=new THREE.Mesh(new THREE.CircleGeometry(10,128),new THREE.MeshStandardMaterial({map:floorMap,metalness:.16,roughness:.68}));
+ const floor=new THREE.Mesh(new THREE.CircleGeometry(10,128),new THREE.MeshStandardMaterial({map:floorMap,metalness:.21,roughness:.54}));
  floor.rotation.x=-Math.PI/2;floor.position.y=-.006;floor.receiveShadow=true;scene.add(floor);
+ scene.polishedFloor=polishedFloor(scene,floor);
  const steel=new THREE.MeshStandardMaterial({color:'#19222e',roughness:.5,metalness:.55});
- const light=new THREE.MeshBasicMaterial({color:'#ffe2bd',toneMapped:false});
+ const light=new THREE.MeshBasicMaterial({color:new THREE.Color('#ffdbad').multiplyScalar(3)});
  function hoop(y,r,width,material){
    const mesh=new THREE.Mesh(new THREE.TorusGeometry(r,width,5,128),material);
    mesh.rotation.x=-Math.PI/2;mesh.position.y=y;scene.add(mesh);
  }
  hoop(.12,9.6,.12,steel);hoop(.23,9.57,.022,light);
  hoop(4.4,9.6,.26,steel);hoop(4.17,9.49,.036,light);
+ hoop(.001,3.99,.012,light);
+ // Long softboxes paint continuous highlights along curved panels and carbon wings.
+ const softboxes=new THREE.InstancedMesh(BOX,new THREE.MeshBasicMaterial({color:new THREE.Color(4.6,4.8,5)}),6);
+ const panel=new THREE.Object3D();
+ for(let i=0;i<6;i++){
+   const s=i%2?1:-1;
+   panel.position.set(s*(2.2+Math.floor(i/2)*.68),5.1-.22*Math.floor(i/2),0);
+   panel.rotation.z=-s*.37;
+   panel.scale.set(.37,.055,9);
+   panel.updateMatrix();softboxes.setMatrixAt(i,panel.matrix);
+ }
+ scene.add(softboxes);
  const supports=new THREE.InstancedMesh(BOX,steel,14),dummy=new THREE.Object3D();
  for(let i=0;i<14;i++){
    const a=i*Math.PI/7+.01;

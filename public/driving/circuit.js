@@ -1,9 +1,9 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {createCollisionWorld} from './collision.js';
-import {foliage} from './city.js?v=0.14.0';
-import {addAtmosphere} from './atmosphere.js';
-import {surface,paintedMap} from './surfaces.js';
-import {addPaddock} from './paddock.js';
+import {plantTrees} from './landscape.js';
+import {addAtmosphere} from './atmosphere.js?v=0.15.0';
+import {surface,paintedMap,roadMaterial} from './surfaces.js?v=0.15.0';
+import {addPaddock} from './paddock.js?v=0.15.0';
 import {buildRoute} from './circuit-data.js';
 const BOX=new THREE.BoxGeometry(1,1,1);
 export async function createCircuit(info){
@@ -18,7 +18,7 @@ export async function createCircuit(info){
  const world=createCollisionWorld(),batches=new Map(),dummy=new THREE.Object3D();
  const mat=(color,roughness=.85)=>new THREE.MeshStandardMaterial({color,roughness});
  const grass=new THREE.MeshStandardMaterial({map:surface('grass'),roughness:1}),
- road=new THREE.MeshStandardMaterial({map:surface('track'),roughness:.77,bumpMap:surface('track'),bumpScale:.012}),
+ road=roadMaterial('track',info.halfWidth*2),
  gravel=new THREE.MeshStandardMaterial({map:surface('gravel'),roughness:1}),white=mat('#e1e0d7'),metal=mat('#adb4b5'),dark=mat('#36444c'),glass=mat('#5e8495',.3),seat=mat('#536a86');
  const curbMap=paintedMap(128,512,(c,w,h)=>{
   c.fillStyle='#e4ded5';c.fillRect(0,0,w,h);
@@ -96,7 +96,7 @@ export async function createCircuit(info){
  for(let i=1;i<route.segments.length;i++){const a=route.segments[i-1],b=route.segments[i],angle=Math.acos(Math.max(-1,Math.min(1,a.tx*b.tx+a.tz*b.tz)));if(angle>.19&&b.start-lastBoard>250){lastBoard=b.start;[150,100,50].forEach((d,k)=>{const p=route.at(b.start-d),x=p.x+p.tz*(info.halfWidth+3),z=p.z-p.tx*(info.halfWidth+3);box(1.5,1.2,.1,x,1.1,z,p.yaw,boardMaterials[k]);});}}
  for(const [material,items] of batches){const mesh=new THREE.InstancedMesh(BOX,material,items.length);items.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.set(p.pitch,p.yaw,0,'YXZ');dummy.scale.set(p.w,p.h,p.d);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});mesh.castShadow=material!==fence;mesh.receiveShadow=true;scene.add(mesh);}
  // Tree belt outside the runoff, sized and positioned in real metres.
- let seed=914;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const trees=[];for(let i=0;i<(forest?3000:1000);i++){let x=route.bounds.minX-80+rnd()*(route.bounds.maxX-route.bounds.minX+160),z=route.bounds.minZ-80+rnd()*(route.bounds.maxZ-route.bounds.minZ+160);if(forest){const p=route.at(rnd()*route.length),side=(rnd()>.5?1:-1)*(14+rnd()*70);x=p.x+p.tz*side;z=p.z-p.tx*side;}const near=route.nearest(x,z);if(near.distance>(forest?12:45))trees.push({x,z,y:near.y,h:5+rnd()*10});}
+ let seed=914;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};const trees=[];for(let i=0;i<(forest?3700:1100);i++){let x=route.bounds.minX-80+rnd()*(route.bounds.maxX-route.bounds.minX+160),z=route.bounds.minZ-80+rnd()*(route.bounds.maxZ-route.bounds.minZ+160);if(forest){const p=route.at(rnd()*route.length),side=(rnd()>.5?1:-1)*(14+rnd()*70);x=p.x+p.tz*side;z=p.z-p.tx*side;}const near=route.nearest(x,z);if(near.distance>(forest?12:45))trees.push({x,z,y:near.y,h:5+rnd()*10});}
  if(!forest)for(let i=0;i<180;i++){
   const p=route.at(rnd()*route.length),side=(rnd()<.5?-1:1)*(60+rnd()*55);
   for(let j=0;j<6;j++){
@@ -113,10 +113,14 @@ export async function createCircuit(info){
    if(ground.distance>11.5)trees.push({x,z,y:ground.y,h:9+rnd()*10});
   }
  }
- const canopy=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshStandardMaterial({map:foliage(),alphaTest:.45,side:THREE.DoubleSide,roughness:1}),trees.length*6);
- const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.22,1,6),mat('#665d4c'),trees.length);
- trees.forEach((p,i)=>{const tint=new THREE.Color().setHSL(.12+rnd()*.15,.17+rnd()*.24,.52+rnd()*.27);
- dummy.position.set(p.x,p.y+p.h*.3,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(1,p.h*.6,1);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
- for(let j=0;j<6;j++){const angle=j*Math.PI/3,ring=Math.floor(j/3);dummy.position.set(p.x+Math.sin(angle)*.55,p.y+p.h*(.62+ring*.1),p.z+Math.cos(angle)*.55);dummy.rotation.set(.07*(j%2),angle,0);dummy.scale.set(p.h*(.6-ring*.07),p.h*(.65-ring*.08),1);dummy.updateMatrix();canopy.setMatrixAt(i*6+j,dummy.matrix);canopy.setColorAt(i*6+j,tint);}});canopy.castShadow=trunks.castShadow=true;scene.add(canopy,trunks);
+ // A broken lower layer closes gaps below the forest canopy at driver height.
+ const forestCount=trees.length;
+ for(let i=0;i<forestCount;i++) {
+  const t=trees[i];
+  if(rnd()>(forest?.74:.46))continue;
+  const x=t.x+rnd()*6-3,z=t.z+rnd()*6-3;
+  trees.push({x,z,y:t.y-.25,h:1.8+rnd()*3.8});
+ }
+ plantTrees(scene,trees,rnd,forest?.68:info.id==='redbullring'?.41:.09);
  return {scene,sun,world,route,info,spawn:route.at(-35),atmosphere,follow(x,z){atmosphere.follow(x,route.nearest(x,z).y,z);},addParked(){}};
 }

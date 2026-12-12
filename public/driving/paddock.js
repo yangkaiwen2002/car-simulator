@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import {paintedMap} from './surfaces.js';
+import {paintedMap} from './surfaces.js?v=0.15.0';
 
 // Track-local dimensions in metres. All decorative pieces go through the circuit batches.
 export function addPaddock({info,forest,box,toWorld,start,world,metal,dark,white,glass,seat}){
