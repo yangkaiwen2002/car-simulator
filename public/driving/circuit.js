@@ -3,7 +3,7 @@ import {createCollisionWorld} from './collision.js';
 import {plantTrees} from './landscape.js';
 import {addAtmosphere} from './atmosphere.js?v=0.15.0';
 import {surface,paintedMap,roadMaterial} from './surfaces.js?v=0.15.0';
-import {addPaddock} from './paddock.js?v=0.15.0';
+import {addPaddock} from './paddock.js?v=0.16.0';
 import {buildRoute} from './circuit-data.js';
 const BOX=new THREE.BoxGeometry(1,1,1);
 export async function createCircuit(info){
@@ -89,7 +89,7 @@ export async function createCircuit(info){
   box(2.6,.012,.12,x,.032,z,p.yaw,white,-p.grade);
   for(const sign of [-1,1])box(.1,.012,1.35,x+sign*p.tz*1.25-p.tx*.66,.032,z-sign*p.tx*1.25-p.tz*.66,p.yaw,white,-p.grade);
  }
- addPaddock({info,forest,box,toWorld,start,world,metal,dark,white,glass,seat});
+ const startLights=addPaddock({info,forest,box,toWorld,start,world,metal,dark,white,glass,seat});
  // Distance boards before high-curvature sections provide a braking reference.
  const board=(text)=>{const c=document.createElement('canvas');c.width=128;c.height=96;const ctx=c.getContext('2d');ctx.fillStyle='#f1f0e3';ctx.fillRect(0,0,128,96);ctx.fillStyle='#1e2b36';ctx.font='bold 49px sans-serif';ctx.textAlign='center';ctx.fillText(text,64,66);return new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.DoubleSide});};
  const boardMaterials=[board('150'),board('100'),board('50')];let lastBoard=-500;
@@ -122,5 +122,5 @@ export async function createCircuit(info){
   trees.push({x,z,y:t.y-.25,h:1.8+rnd()*3.8});
  }
  plantTrees(scene,trees,rnd,forest?.68:info.id==='redbullring'?.41:.09);
- return {scene,sun,world,route,info,spawn:route.at(-35),atmosphere,follow(x,z){atmosphere.follow(x,route.nearest(x,z).y,z);},addParked(){}};
+ return {scene,sun,world,route,info,startLights,spawn:route.at(-35),atmosphere,follow(x,z){atmosphere.follow(x,route.nearest(x,z).y,z);},addParked(){}};
 }

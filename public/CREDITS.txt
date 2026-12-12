@@ -208,3 +208,27 @@ Textures repacked/resized; axle animation, damage, approximate supplemental stee
 Red Bull Ring wide challenge: MIT-licensed real coordinate route by bacinger/f1-circuits, circuits/at-1969.geojson (historical 4.318 km layout). Road widened to 16 m for gameplay, no surveyed elevation or official timing loops.
 https://github.com/bacinger/f1-circuits/blob/master/circuits/at-1969.geojson
 Historical challenge benchmarks, checked 2026-10-08: Formula 1 (2020 Austrian GP qualifying, 2025 Italian GP qualifying), FIA (2020 British GP qualifying), Porsche Newsroom (2018 Nordschleife record and 1983 predecessor). Exact links accompany each target in the game and public/driving/challenge-targets.js. Session-specific best laps, not a live all-time record database. Nordschleife comparisons are non-F1 prototypes; 1983 configuration differs. Gameplay medals are original goals.
+
+MYRACING 0.16 — 2026 RACE WEEKEND
+Eleven original procedural chassis profiles, markings, studio pit bay, AI and vehicle tuning by Myracing.
+The cars use shared original wheels, cockpit components and driver gear. Engine sound reuses the existing EF sample.
+The names on the cars are drawn as text. Placement, geometry and performance are game interpretations.
+No team CAD, official livery files, logo images or live telemetry are distributed with these cars.
+Team and partner names identify the simulated entries. No endorsement or affiliation is implied.
+
+2026 Abu Dhabi entry list and the sporting format (Sections B2.4 and B2.5)
+https://www.fia.com/system/files/decision-document/2026_abu_dhabi_grand_prix_-_entry_list.pdf#page=2
+https://api.fia.com/system/files/documents/fia_2026_f1_regulations_-_section_b_sporting_-_iss_06_-_2026-04-28.pdf#page=21
+
+Selected public references for partner names and tyre markings
+https://www.mclaren.com/racing/formula-1/2026/italian-grand-prix/okx-livery/
+https://www.mercedesamgf1.com/news/mercedes-amg-f1-and-microsoft-unite-to-drive-innovation-from-factory-to-circuit
+https://www.redbullracing.com/int-en/oracle-red-bull-racing-and-visa-renew-global-partnership
+https://www.ferrari.com/content/dam/ferrari-fcom/old/pdf/FNV_PR_Shell_ENG_.pdf
+https://www.williamsf1.com/articles/0f1eece4-e632-49c9-a767-148159bbbf87/anthropic-atlassian-williams-f1-team-multi-year-partnership-claude-official-thinking-partner
+https://www.astonmartinf1.com/en-GB/news/announcement/aston-martin-aramco-and-zscaler-redefine-speed-and-security
+https://www.haasf1team.com/news/tgr-haas-f1-team-announces-partnership-nevermile
+https://uploads.audi-mediacenter.com/system/production/uploaded_files/37751/file/ed64194e78fe5b9888146416b08af45f4e9e6148/260320_BasicInfo_Audi_F1_EN.pdf#page=19
+https://www.eni.com/en-IT/media/events/bwt-alpine-f1.html
+https://www.cadillacf1team.com/news/cadillac-formula-1-r-teams-2026-livery-debuts-on-track
+https://press.pirelli.com/pirelli-reveals-2026-f1-tyres-a-fresh-logo-design-and-new-compounds/

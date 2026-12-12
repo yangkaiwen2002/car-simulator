@@ -1,0 +1,9 @@
+# Myracing RB22 • independent game tune; not team telemetry
+[formula26]
+mass = 785
+power = 773
+grip = 1.719
+downforce = 3.87
+drag = 1.079
+final-drive = 4.48
+steering-rate = 2.07

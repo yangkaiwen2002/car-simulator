@@ -68,13 +68,14 @@ test('a flying lap started before the flag counts once; the out lap and invalid 
  q.lap(lap(70));assert.equal(q.you.best,88);
  for(const t of [{start:null,valid:true},{start:1080,valid:true},{start:1030,valid:false}]){
   q.reset();q.tick(1080,t);
-  assert.equal(q.finished,true);assert.equal(q.through,false);assert.equal(q.position,22);
+  assert.ok(q.inPit&&q.flag&&!q.finished);assert.ok(q.outstanding>0);
+  q.wait(6,60);assert.equal(q.finished,true);assert.equal(q.through,false);assert.equal(q.position,22);
  }
  assert.equal(remainingClock(60.1),'1:01');assert.equal(remainingClock(-.1),'0:00');
 });
 test('the actual circuit timer feeds valid laps and excludes deleted ones',async()=>{
  const route=buildRoute(JSON.parse(await readFile(new URL('../public/circuits/redbullring.geojson',import.meta.url))));
- const q=createQualifying(105),timer=createLapTimer(route,8,q.lap);
+ const q=createQualifying(105,'NOR',false),timer=createLapTimer(route,8,q.lap);
  for(let d=-35;d<2*route.length+1;d+=.5){
   const p=route.at(d);timer.update(p.x,p.z,1/120);
   if(timer.lap===2)timer.invalidate('测试无效圈');

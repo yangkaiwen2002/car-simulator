@@ -1,5 +1,5 @@
 import {formatLap} from './circuit-data.js?v=0.10.1';
-import {GRID,remainingClock,splitColor} from './qualifying.js?v=0.15.0';
+import {GRID,remainingClock,splitColor,trackStatus} from './qualifying.js?v=0.16.0';
 
 const $=id=>document.getElementById(id);
 const signed=n=>(n>0?'+':'')+n.toFixed(3);
@@ -9,40 +9,40 @@ function timeGap(r,leader){
   return r===leader?'LEADER':signed(r.best-leader.best);
 }
 
-export function setupSeats(car){
+export function setupSeats(car,design){
   const select=$('q-seat');
-  if(!select.options.length){
-    let group;
-    for(const r of GRID){
-      if(group?.label!==r.team){
-        group=document.createElement('optgroup');group.label=r.team;select.append(group);
-      }
-      group.append(new Option(`#${r.number} ${r.zh} · ${r.name}`,r.code));
-    }
-    select.onchange=()=>{
-      select.style.borderLeftColor=GRID.find(r=>r.code===select.value).color;
-      try{localStorage.setItem('myracing-seat-2026-'+select.dataset.car,select.value);}catch{}
-    };
-  }
   if(select.dataset.car===car)return;
+  select.replaceChildren();
+  let group;
+  for(const r of GRID){
+    if(design&&r.team!==design.team)continue;
+    if(group?.label!==r.team){
+      group=document.createElement('optgroup');group.label=r.team;select.append(group);
+    }
+    group.append(new Option(`#${r.number} ${r.zh} · ${r.name}`,r.code));
+  }
+  select.onchange=()=>{
+    select.style.borderLeftColor=GRID.find(r=>r.code===select.value).color;
+    try{localStorage.setItem('myracing-seat-2026-'+select.dataset.car,select.value);}catch{}
+  };
   select.dataset.car=car;
   let saved;
   try{saved=localStorage.getItem('myracing-seat-2026-'+car);}catch{}
-  select.value=GRID.some(r=>r.code===saved)?saved:({RB19:'VER',W33:'RUS'}[car]||'NOR');
+  select.value=[...select.options].some(o=>o.value===saved)?saved:design?.seat||({RB19:'VER',W33:'RUS'}[car]||'NOR');
   select.style.borderLeftColor=GRID.find(r=>r.code===select.value).color;
 }
 
 function status(r,elapsed,timer){
   if(r.player)return timer.start===null?'OUT':timer.valid?'PUSH':'DEL';
-  return elapsed<r.out?'PIT':elapsed<r.flying?'OUT':'PUSH';
+  return trackStatus(r,elapsed);
 }
-const statusText={PIT:'维修区',OUT:'出场圈',PUSH:'飞驰圈',DEL:'无效圈'};
+const statusText={PIT:'维修区',OUT:'出场圈',PUSH:'飞驰圈',DEL:'无效圈',IN:'回站圈'};
 function element(tag,text,cls){
   const el=document.createElement(tag);el.textContent=text;
   if(cls)el.className=cls;
   return el;
 }
-function row(r,pos,value,extra){
+function row(r,pos,value,extra,racing=false){
   const full=extra!==undefined;
   const el=document.createElement('div');
   el.className='q-row'+(r.player?' q-me':'');
@@ -50,7 +50,7 @@ function row(r,pos,value,extra){
   const driver=element('strong',full?r.name:r.code,'q-name');
   if(r.player)driver.append(element('em','你'));
   if(full)driver.append(element('small',`#${r.number}  ${r.code} · ${r.team}`));
-  el.append(element('span',r.best===null?(r.player&&!full?'你':'–'):pos,'q-rank'),driver);
+  el.append(element('span',!racing&&r.best===null?(r.player&&!full?'你':'–'):pos,'q-rank'),driver);
   if(!full){
     const detail=element('span',r.zh,'q-detail');
     detail.append(element('small',r.team));el.append(detail);
@@ -142,6 +142,10 @@ export function updateQualifying(q,timer){
 
 export function showClassification(q,track,timer){
   const {rows,stage,you,finished}=q;
+  $('board-time').textContent='最快圈';$('board-gap').textContent='差距';
+  $('q-race').hidden=!finished;
+  $('q-repeat').textContent='重试本节';
+  $('q-next').hidden=false;
   const result=q.through?'晋级 Q'+(q.index+2):you.best===null?'无有效圈':stage.cut?'未晋级':q.position===1?'杆位':'排位完成';
   $('q-location').textContent=track+'　/　'+stage.name+'　/　模拟计时';
   $('q-result-title').textContent=finished?((you.best===null?'':'P'+q.position+'　')+result):`全场排名　${remainingClock(q.remaining)}`;
@@ -158,7 +162,119 @@ export function showClassification(q,track,timer){
   $('q-next').parentElement.hidden=!finished;
   $('q-next').textContent=q.through?'进入 Q'+(q.index+2)+' →':'重开排位赛';
   $('q-results').showModal();
-  $(finished?'q-next':'q-return').focus();
+  $(finished?'q-race':'q-return').focus();
   list.scrollTop=0;
   list.querySelector('.q-me').scrollIntoView({block:'nearest'});
+}
+
+let pitStamp,previousPit;
+export function updatePitWall(q,rate,paused){
+  const {rows,you,stage,latest,flag,finished,through}=q;
+  const pos=rows.indexOf(you)+1,next='Q'+(q.index+2);
+  const clock=remainingClock(finished?q.breakRemaining:q.remaining);
+  const key=[q.revision,clock,q.outstanding,rate,paused].join('/');
+  if(previousPit===q&&pitStamp===key)return;
+  pitStamp=key;previousPit=q;
+  const cutoff=rows[(stage.cut||1)-1].best;
+  $('pit-stage').textContent=stage.name;
+  $('pit-title').textContent=finished?(through?'晋级 '+next:stage.cut?'未能晋级':'排位完成'):
+    flag?'等待最后一批车手收圈':you.best===null?'准备出站':'等待其他车手成绩';
+  $('pit-clock').textContent=clock;
+  $('pit-label').textContent=paused?'已暂停':finished?(through?'节间休息 · 自动进入 '+next:'最终成绩'):
+    flag?'方格旗 · '+q.outstanding+' 辆仍在飞驰':'本节剩余时间';
+  $('pit-pos').textContent=you.best===null?'—':'P'+pos;
+  $('pit-pos').className=stage.cut&&pos>stage.cut&&cutoff!==null?'danger':'';
+  $('pit-best').textContent=lap(you.best);
+  $('pit-target').textContent=stage.cut?'P'+stage.cut+' 晋级线':'杆位';
+  $('pit-cut').textContent=lap(cutoff);
+  $('pit-news').textContent=latest?latest.row.zh+'  /  '+lap(latest.time)+(latest.improved?'  ·  个人最快':'  ·  未提升'):'尚无车手完成计时圈';
+  $('pit-count').textContent='已计时 '+rows.filter(r=>r.best!==null).length+' / '+rows.length;
+  const table=$('pit-rows');
+  const scroll=table.scrollTop;
+  table.replaceChildren(...rows.map((r,i)=>{
+    const text=finished?timeGap(r,rows[0]):r.player?'P 房':statusText[trackStatus(r,q.elapsed)];
+    const item=row(r,i+1,lap(r.best),text);
+    if(stage.cut&&i===stage.cut)item.classList.add('q-out');
+    return item;
+  }));
+  table.scrollTop=scroll;
+  $('pit-pause').textContent=paused?'继续 ▷':'暂停 Ⅱ';
+  $('pit-go').hidden=flag&&!through;
+  $('pit-go').textContent=finished?'进入 '+next+' →':'再次出站 →';
+  $('pit-go').disabled=paused||(!finished&&q.remaining<1);
+  $('pit-skip').hidden=finished;
+  $('pit-skip').disabled=paused;
+  $('pit-skip').textContent=flag?'跳至最终成绩':'快进至方格旗';
+  for(const b of $('pit-rates').children)b.setAttribute('aria-pressed',String(+b.dataset.rate===rate));
+}
+
+const raceRow=(car,pos,time,gap)=>row({...car.driver,player:car.player,best:car.best},pos,time,gap,true);
+const metres=d=>Math.round(Math.abs(d))+' m';
+export function updateRace(r){
+  const {rows,you,position,laps,countdown,elapsed}=r;
+  $('start-lights').hidden=countdown<=0;
+  if(countdown>0)Array.from($('start-lights').children).forEach((light,i)=>{
+    light.classList.toggle('lit',countdown<=5.65-i);
+  });
+  $('r-laps').textContent=Math.min(laps,you.completed+1)+' / '+laps+' 圈';
+  $('r-position').textContent='P'+position;
+  $('r-code').textContent=you.driver.code+' · '+you.driver.number;
+  $('race-live').style.setProperty('--driver-color',you.driver.color);
+  $('r-clock').textContent=remainingClock(Math.floor(elapsed));
+  $('r-time').textContent=formatLap(elapsed-you.lastCross);
+  $('r-status').textContent=countdown>0?'熄灯发车':r.flag?'方格旗':you.completed===laps-1?'最后一圈':'正赛';
+  $('r-best').textContent=lap(you.best);
+  const gain=you.slot-position;
+  $('r-change').textContent=gain>0?'▲ '+gain:gain<0?'▼ '+(-gain):'—';
+  $('r-change').className=gain>0?'up':gain<0?'danger':'';
+  $('r-count').textContent='P'+position+' / '+rows.length;
+  const compact=innerWidth<760||innerHeight<670;
+  const list=[];
+  let prev=0;
+  rows.forEach((car,i)=>{
+    const p=i+1;
+    if(p>(compact?1:3)&&Math.abs(p-position)>(compact?1:2))return;
+    const text=car===you?'你':car.finish!==null?'完赛':metres(car.d-you.d);
+    const item=raceRow(car,p,text);
+    if(p>prev+1)item.classList.add('q-jump');
+    list.push(item);prev=p;
+  });
+  $('r-rows').replaceChildren(...list);
+}
+function raceResults(r,track){
+  const {rows,you,position,finished}=r;
+  const count=rows.filter(car=>car.finish!==null).length;
+  const label=r.classified?'最终成绩':'已冲线 '+count+' / '+rows.length;
+  $('q-location').textContent=track+'　/　正赛　/　'+r.laps+' 圈'+(finished?'　/　'+label:'');
+  $('q-result-title').textContent=finished?(position===1?'比赛胜利':'P'+position+'　正赛完赛'):'正赛排名';
+  $('q-summary').textContent=you.driver.zh+'　P'+you.slot+' 起步　·　'+(finished?'完赛时间 ':'比赛时间 ')+formatLap(you.finish??r.elapsed);
+  $('board-time').textContent='最快圈';$('board-gap').textContent='距榜首';
+  const leader=rows[0],list=$('q-standings');
+  const scroll=list.scrollTop;
+  list.replaceChildren(...rows.map((car,i)=>{
+    let gap=i===0?'LEADER':metres(leader.d-car.d);
+    if(finished&&car.finish===null)gap=r.classified?'未完赛':'在赛道';
+    else if(car.completed<leader.completed-1||car.finish!==null&&car.completed<leader.completed)gap='+'+(leader.completed-car.completed)+' 圈';
+    else if(i&&car.finish!==null)gap=signed(car.finish-leader.finish);
+    return raceRow(car,i+1,lap(car.best),gap);
+  }));
+  list.scrollTop=scroll;
+}
+export function showRaceBoard(r,track){
+  const {finished}=r;
+  raceResults(r,track);
+  $('q-return').hidden=finished;
+  $('q-next').parentElement.hidden=!finished;
+  $('q-race').hidden=true;$('q-next').hidden=true;
+  $('q-repeat').textContent='再赛一场';
+  $('q-results').showModal();
+  $(finished?'q-repeat':'q-return').focus();
+  $('q-standings').querySelector('.q-me').scrollIntoView({block:'nearest'});
+  if(finished)requestAnimationFrame(function classify(){
+    if(!$('q-results').open||!r.finished)return;
+    const remaining=r.cars.filter(c=>c.finish===null).length;
+    r.settle();
+    if(r.classified||remaining!==r.cars.filter(c=>c.finish===null).length)raceResults(r,track);
+    if(!r.classified)requestAnimationFrame(classify);
+  });
 }

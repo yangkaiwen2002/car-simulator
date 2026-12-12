@@ -1,0 +1,9 @@
+# Myracing VCARB03 • independent game tune; not team telemetry
+[formula26]
+mass = 788
+power = 749
+grip = 1.698
+downforce = 3.78
+drag = 1.045
+final-drive = 4.58
+steering-rate = 2.08

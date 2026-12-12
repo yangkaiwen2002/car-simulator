@@ -1,0 +1,9 @@
+# Myracing AMR26 • independent game tune; not team telemetry
+[formula26]
+mass = 792
+power = 744
+grip = 1.728
+downforce = 3.85
+drag = 1.067
+final-drive = 4.52
+steering-rate = 1.99
