@@ -4,7 +4,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0c0d12">
 <title>我的赛车 · Myracing — 全速以赴</title><meta name="description" content="选择现代超跑或经典车型，在海港城市和真实路线赛道中自由切换视角驾驶。浏览器直接体验，无需下载游戏。">
 <link rel="icon" href='data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"%3E%3Crect width="64" height="64" rx="12" fill="%23ed1674"/%3E%3Cpath d="M12 47 20 17h10l3 14 10-14h10l-8 30H35l5-18-11 16-4-16-5 18Z" fill="white"/%3E%3C/svg%3E'><link rel="stylesheet" href="./style.css?v=0.16.0"><link rel="stylesheet" href="./hud.css?v=0.16.0"><link rel="stylesheet" href="./menu.css?v=0.16.0">
-<link rel="stylesheet" href="./qualifying.css?v=0.16.0">
+<link rel="stylesheet" href="./qualifying.css?v=0.16.1">
 </head>
 <body>
 <div id="viewport" aria-label="三维车辆预览与驾驶场景"></div>
@@ -35,7 +35,7 @@
     <div class="collection-heading"><div class="collection-title"><span class="eyebrow">THE COLLECTION</span><span>可选车型 <b id="collection-count">—</b></span></div><div class="filter-tabs" role="group" aria-label="车型分类"><button class="selected" data-filter="modern" aria-pressed="true">新世代</button><button data-filter="grid" aria-pressed="false">2026 车队</button><button data-filter="classic" aria-pressed="false">经典收藏</button><button data-filter="all" aria-pressed="false">全部</button></div><label class="car-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input id="car-search" type="search" placeholder="搜索品牌 / 车型" aria-label="搜索品牌或车型" autocomplete="off"></label><div class="collection-arrows"><button id="cars-prev" aria-label="上一组车型">←</button><button id="cars-next" aria-label="下一组车型">→</button></div></div>
     <div id="car-list" class="car-list"></div><p id="collection-empty" class="empty-state" hidden>没有找到这辆车，试试其他品牌或车型名称。<button id="clear-search">清除搜索</button></p>
   </section>
-  <footer class="garage-footer"><span class="footer-hints"><span><kbd>Enter</kbd> 出发</span><span><kbd>Esc</kbd> 返回</span><span>拖动座驾，自由探索</span></span><button id="sources-open">模型与数据来源 ↗</button><span class="version">MYRACING <b>0.16</b> / 为驾驶而生</span></footer>
+  <footer class="garage-footer"><span class="footer-hints"><span><kbd>Enter</kbd> 出发</span><span><kbd>Esc</kbd> 返回</span><span>拖动座驾，自由探索</span></span><button id="sources-open">模型与数据来源 ↗</button><span class="version">MYRACING <b>0.16.1</b> / 为驾驶而生</span></footer>
 </main>
 <section id="drive-ui" class="drive-ui" hidden>
   <div class="speed-vignette" aria-hidden="true"></div>
@@ -169,5 +169,5 @@
 <button data-destination="monza" aria-pressed="false"><svg data-track-map="monza" aria-hidden="true"></svg><div><small>ITALY · 5.793 KM · 11 TURNS</small><strong>MONZA <em>蒙扎</em></strong><span>长直道与重刹弯 · 单圈挑战</span></div><i>→</i></button>
 <button data-destination="silverstone" aria-pressed="false"><svg data-track-map="silverstone" aria-hidden="true"></svg><div><small>UNITED KINGDOM · 5.891 KM · 18 TURNS</small><strong>SILVERSTONE <em>银石</em></strong><span>高速连续弯 · 单圈挑战</span></div><i>→</i></button></div>
 <p class="fine">路线依据公开经纬度数据生成。纽北高程依据公开地形数据近似，其余赛道为平面；红牛环路面加宽至 16 米，采用历史 4.318 km 路线，宽度和设施为游戏近似；计时线和等距三分段为本挑战设置。轻微跑宽次数不限，每次允许 2 秒返回；远离赛道、持续出界或漏过检查点会使本圈无效；修复重置后重新开始。最佳成绩按车型、赛道和辅助模式保存在本机，暂停不计时。</p><a class="credits-link" href="./CREDITS.txt" target="_blank">赛道数据与许可 →</a></dialog>
-<script type="module" src="./app.js?v=0.16.0"></script>
+<script type="module" src="./app.js?v=0.16.1"></script>
 </body></html>

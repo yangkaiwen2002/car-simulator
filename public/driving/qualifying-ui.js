@@ -2,6 +2,7 @@ import {formatLap} from './circuit-data.js?v=0.10.1';
 import {GRID,remainingClock,splitColor,trackStatus} from './qualifying.js?v=0.16.0';
 
 const $=id=>document.getElementById(id);
+const compactTower=()=>innerWidth<760||innerHeight<670||$('drive-ui').classList.contains('compact-hud');
 const signed=n=>(n>0?'+':'')+n.toFixed(3);
 const lap=t=>t===null?'—':formatLap(t);
 function timeGap(r,leader){
@@ -114,7 +115,7 @@ export function updateQualifying(q,timer){
     cell.querySelector('b').textContent=Number.isFinite(values[i])?values[i].toFixed(3):'—';
     cell.classList.toggle('active',!hold&&timer.start!==null&&timer.sectors.length===i);
   });
-  const small=innerWidth<760||innerHeight<670;
+  const small=compactTower();
   const key=[q.revision,clock,small,status(you,q.elapsed,timer)].join('/');
   if(lastSession===q&&stamp===key)return;
   stamp=key;lastSession=q;
@@ -210,6 +211,14 @@ export function updatePitWall(q,rate,paused){
 
 const raceRow=(car,pos,time,gap)=>row({...car.driver,player:car.player,best:car.best},pos,time,gap,true);
 const metres=d=>Math.round(Math.abs(d))+' m';
+export function raceTowerPositions(position,total,compact){
+  const leaders=compact?1:3,around=compact?1:2;
+  const positions=[];
+  for(let p=1;p<=total;p++){
+    if(p<=leaders||Math.abs(p-position)<=around)positions.push(p);
+  }
+  return positions;
+}
 export function updateRace(r){
   const {rows,you,position,laps,countdown,elapsed}=r;
   $('start-lights').hidden=countdown<=0;
@@ -228,17 +237,15 @@ export function updateRace(r){
   $('r-change').textContent=gain>0?'▲ '+gain:gain<0?'▼ '+(-gain):'—';
   $('r-change').className=gain>0?'up':gain<0?'danger':'';
   $('r-count').textContent='P'+position+' / '+rows.length;
-  const compact=innerWidth<760||innerHeight<670;
   const list=[];
   let prev=0;
-  rows.forEach((car,i)=>{
-    const p=i+1;
-    if(p>(compact?1:3)&&Math.abs(p-position)>(compact?1:2))return;
+  for(const p of raceTowerPositions(position,rows.length,compactTower())){
+    const car=rows[p-1];
     const text=car===you?'你':car.finish!==null?'完赛':metres(car.d-you.d);
     const item=raceRow(car,p,text);
     if(p>prev+1)item.classList.add('q-jump');
     list.push(item);prev=p;
-  });
+  }
   $('r-rows').replaceChildren(...list);
 }
 function raceResults(r,track){
