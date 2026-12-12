@@ -26,9 +26,8 @@ export function createPhotoCamera() {
 }
 
 // Capture directly from WebGL to keep UI out of the photo without preserving every frame.
-export async function downloadPhoto(renderer,scene,camera,carId,location) {
-  renderer.render(scene,camera);
-  const blob=await new Promise(resolve=>renderer.domElement.toBlob(resolve,'image/png'));
+export async function downloadPhoto(canvas,carId,location) {
+  const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
   if(!blob)throw new Error('无法生成照片');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);

@@ -1,16 +1,18 @@
-import {createQualifying} from './driving/qualifying.js';
-import {updateQualifying,showClassification} from './driving/qualifying-ui.js';
-import {createPhotoCamera,downloadPhoto} from './driving/photo.js';
-import {PERIODS,validPeriod,updateReflections} from './driving/atmosphere.js';
-import {addContactShadow} from './driving/surfaces.js';
+import {createOptics} from './driving/optics.js';
+import {sceneryChanged} from './driving/landscape.js';
+import {createQualifying} from './driving/qualifying.js?v=0.15.0';
+import {updateQualifying,showClassification,setupSeats} from './driving/qualifying-ui.js?v=0.15.0';
+import {createPhotoCamera,downloadPhoto} from './driving/photo.js?v=0.15.0';
+import {PERIODS,validPeriod,updateReflections} from './driving/atmosphere.js?v=0.15.0';
+import {addContactShadow} from './driving/surfaces.js?v=0.15.0';
 import {searchCars,parseMenuPreferences} from './driving/menu-state.js?v=0.11.0';
 import {targetsFor,resolveTarget,assessLap,earnedTargets} from './driving/challenge-targets.js?v=0.10.1';
 import * as THREE from './vendor/three.module.min.js';
 import {CARS,parseCar,carSpecs,carsInCollection} from './driving/catalog.js?v=0.9.0';
-import {loadVehicle} from './driving/joe.js?v=0.14.0';
-import {loadGltfVehicle} from './driving/gltf-vehicle.js?v=0.14.0';
-import {createCity,createGarage,makeEnvironment,STREETS} from './driving/city.js?v=0.14.0';
-import {createCircuit} from './driving/circuit.js?v=0.14.0';
+import {loadVehicle} from './driving/joe.js?v=0.15.0';
+import {loadGltfVehicle} from './driving/gltf-vehicle.js?v=0.15.0';
+import {createCity,createGarage,makeEnvironment,STREETS} from './driving/city.js?v=0.15.0';
+import {createCircuit} from './driving/circuit.js?v=0.15.0';
 import {CIRCUITS,buildRoute,createLapTimer,formatLap,timingView} from './driving/circuit-data.js?v=0.10.1';
 import {createState,step,setDirection,shiftGear,clamp} from './driving/physics.js?v=0.12.0';
 import {createChaseCamera,CAMERA_MODES,CAMERA_LABELS} from './driving/chase-camera.js?v=0.12.0';
@@ -23,12 +25,12 @@ import {addStuntGates,STUNT_COLORS} from './driving/stunt-gates.js?v=0.12.0';
 import {createDrivingLine} from './driving/driving-line.js?v=0.12.0';
 import {createEffects} from './driving/effects.js?v=0.12.0';
 import {createSfx} from './driving/sfx.js?v=0.12.0';
-import {stepSim,TIRE,brakeBalance} from './driving/sim-physics.js?v=0.14.0';
+import {stepSim,TIRE,brakeBalance} from './driving/sim-physics.js?v=0.15.0';
 
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 let menuPrefs={};
 try{menuPrefs=parseMenuPreferences(localStorage.getItem('myracing-menu'),CARS.map(c=>c.id),['city',...CIRCUITS.map(c=>c.id)]);}catch{}
-let activeSun,brakeBias=0,period='sunset',studioMap,qualifying=null,raceFormat='qualifying';
+let optics,blurMode='auto',activeSun,brakeBias=0,period='sunset',studioMap,qualifying=null,raceFormat='qualifying';
 let menuSection='home',compactHud=menuPrefs.compactHud||false;
 function saveMenu(){try{localStorage.setItem('myracing-menu',JSON.stringify({car:selected.id,destination,compactHud}));}catch{}}
 
@@ -43,11 +45,14 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function notify(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,3800);}
 function fatal(error){console.error(error);$('#fatal-message').textContent=error.message||String(error);$('#fatal').hidden=false;}
 function resetInputs(){keys.clear();touch.clear();controlPointers.clear();$$('[data-control]').forEach(b=>b.classList.remove('pressed'));state.keyHeld=0;state.keyDirection=0;}
-function saveSettings(){try{localStorage.setItem('openroad-settings',JSON.stringify({brakeBias,period,fov,seat,volume,quality,sound,assists,handling,manual,lineMode,cameraMode}));}catch{}}
-try{const saved=JSON.parse(localStorage.getItem('openroad-settings')||'{}');period=validPeriod(saved.period);brakeBias=clamp(Number(saved.brakeBias)||0,-5,5);fov=clamp(Number(saved.fov)||70,55,95);seat=clamp(Number(saved.seat)||0,-.1,.14);volume=clamp(Number.isFinite(saved.volume)?saved.volume:.18,0,1);quality=['low','medium','high'].includes(saved.quality)?saved.quality:'medium';sound=saved.sound!==false;handling=['casual','sport','sim'].includes(saved.handling)?saved.handling:saved.assists===false?'sim':'sport';assists=handling!=='sim';manual=saved.manual===true;lineMode=['off','brake','full'].includes(saved.lineMode)?saved.lineMode:'full';cameraMode=CAMERA_MODES.includes(saved.cameraMode)?saved.cameraMode:'chase';}catch{}
+function saveSettings(){try{localStorage.setItem('openroad-settings',JSON.stringify({blurMode,brakeBias,period,fov,seat,volume,quality,sound,assists,handling,manual,lineMode,cameraMode}));}catch{}}
+try{const saved=JSON.parse(localStorage.getItem('openroad-settings')||'{}');period=validPeriod(saved.period);blurMode=saved.blurMode==='off'?'off':'auto';brakeBias=clamp(Number(saved.brakeBias)||0,-5,5);fov=clamp(Number(saved.fov)||70,55,95);seat=clamp(Number(saved.seat)||0,-.1,.14);volume=clamp(Number.isFinite(saved.volume)?saved.volume:.18,0,1);quality=['low','medium','high'].includes(saved.quality)?saved.quality:'medium';sound=saved.sound!==false;handling=['casual','sport','sim'].includes(saved.handling)?saved.handling:saved.assists===false?'sim':'sport';assists=handling!=='sim';manual=saved.manual===true;lineMode=['off','brake','full'].includes(saved.lineMode)?saved.lineMode:'full';cameraMode=CAMERA_MODES.includes(saved.cameraMode)?saved.cameraMode:'chase';}catch{}
+$('#motion-blur').value=blurMode;
+$('#motion-blur').onchange=e=>{blurMode=e.target.value;saveSettings();};
 function refreshScene() {
  const driving=mode==='drive',scene=driving?city.scene:garage;
  const atmosphere=driving?city.atmosphere:garage.atmosphere;
+ if(driving||quality==='low')garage.polishedFloor.release();
  atmosphere.apply(period);
  if(activeSun&&activeSun!==atmosphere.sun){
   activeSun.shadow.map?.dispose();
@@ -252,7 +257,8 @@ $('#photo-save').onclick=async()=>{
  save.disabled=true;
  try{
   moveCamera(0);
-  await downloadPhoto(renderer,city.scene,camera,selected.id,destination);
+  renderView();
+  await downloadPhoto(renderer.domElement,selected.id,destination);
  }catch{notify('照片保存失败，请重试');}
  finally{save.disabled=false;}
 };
@@ -305,12 +311,31 @@ function completeStage(){
  showClassification(qualifying,city.info.title);
 }
 $('#finish-stage').onclick=completeStage;
-$('#q-results').oncancel=e=>e.preventDefault();
+$('#q-open').onclick=()=>{
+ if(!qualifying||paused||photographing)return;
+ setPaused(true);
+ showClassification(qualifying,city.info.title,lapTimer);
+};
+$('#q-return').onclick=()=>{
+ $('#q-results').close();
+ setPaused(false);
+ startAudio();
+};
+$('#q-results').oncancel=e=>{
+ e.preventDefault();
+ if(!qualifying?.finished)$('#q-return').click();
+};
+$('#q-results').onkeydown=e=>{
+ if(e.code==='KeyL'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!qualifying?.finished){
+  e.stopPropagation();$('#q-return').click();
+ }
+};
+function newQualifying(){return createQualifying(Number($('#q-pace').value),$('#q-seat').value);}
 $('#q-garage').onclick=()=>{$('#q-results').close();returnGarage();};
 $('#q-repeat').onclick=()=>{$('#q-results').close();retry();};
 $('#q-next').onclick=()=>{
  $('#q-results').close();
- if(!qualifying.next())qualifying=createQualifying(Number($('#q-pace').value));
+ if(!qualifying.next())qualifying=newQualifying();
  startAttempt();
 };
 function recordLap(result){
@@ -349,7 +374,7 @@ function resetSession(){
 async function startDriving(){
  if(starting)return;if(!vehicle||loading){if(!loading)selectCar(selected);return;}
  const token=loadId,chosen=destination;starting=true;
- qualifying=chosen!=='city'&&raceFormat==='qualifying'?createQualifying(Number($('#q-pace').value)):null;$('#start-drive').disabled=true;$('#garage-drive').disabled=true;$('#challenge-confirm').disabled=true;$('#start-label').textContent='准备驾驶场景…';
+ qualifying=chosen!=='city'&&raceFormat==='qualifying'?newQualifying():null;$('#start-drive').disabled=true;$('#garage-drive').disabled=true;$('#challenge-confirm').disabled=true;$('#start-label').textContent='准备驾驶场景…';
  try{
   if(!worlds.has(chosen)){const world=chosen==='city'?createCity():await createCircuit(CIRCUITS.find(c=>c.id===chosen));world.effects=createEffects(world.scene);if(chosen==='city'){addStuntGates(world.scene);world.stunts=true;}worlds.set(chosen,world);if(chosen==='city')for(const id of ['MI','3S','MC'])getCarAssets(CARS.find(c=>c.id===id)).then(({model})=>world.addParked(model,id)).catch(()=>{});}
   if(token!==loadId||chosen!==destination)return;city=worlds.get(chosen);garage.remove(vehicle.root);city.scene.add(vehicle.root);resetSession();resetInputs();cruise=false;lookX=lookY=0;paused=false;inspectDamage=false;$('#damage-view').textContent='查看车身';mode='drive';refreshScene();cabin=false;document.activeElement?.blur();
@@ -421,6 +446,7 @@ addEventListener('keydown',e=>{
   adjustBias(brakeBias+(e.code==='BracketRight'?.5:-.5),true);return;
  }
  if(e.code==='KeyT'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){retry();return;}
+ if(e.code==='KeyL'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&qualifying){$('#q-open').click();return;}
  if(e.code==='KeyF'&&!e.repeat&&!e.metaKey&&!e.ctrlKey){setPhotoMode(true);return;}
  if(e.code==='KeyM'&&!e.repeat&&!paused&&city.route){$('#map-view').click();return;}
  if(e.code==='KeyH'&&!e.repeat){$('#hud-toggle').click();return;}
@@ -436,7 +462,7 @@ $('#viewport').addEventListener('pointerdown',e=>{if((paused&&!photographing)||!
 $('#viewport').addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId||(paused&&!photographing))return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(photographing){photoCamera.orbit(dx,dy);return;}if((mode==='drive'&&!inspectDamage)||cabin){lookX=clamp(lookX-dx*.004,-1.5,1.5);lookY=clamp(lookY-dy*.003,-.5,.45);}else orbit-=dx*.008;});
 for(const name of ['pointerup','pointercancel','lostpointercapture'])$('#viewport').addEventListener(name,()=>drag=null);
 $('#viewport').addEventListener('wheel',e=>{if(photographing){e.preventDefault();photoCamera.zoom(photoCamera.fov+e.deltaY*.05);photoReadout();return;}if(mode==='garage'&&!cabin){e.preventDefault();zoom=clamp(zoom+e.deltaY*.0006,.65,1.4);}},{passive:false});
-function resize(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='low'?1:quality==='high'?2:1.5));renderer.setSize(innerWidth,innerHeight);updateCollectionArrows();camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+function resize(){if(!renderer)return;renderer.setPixelRatio(Math.min(devicePixelRatio,quality==='low'?1:quality==='high'?2:1.5));renderer.setSize(innerWidth,innerHeight);optics.resize(quality);updateCollectionArrows();camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
 const localEye=new THREE.Vector3(),target=new THREE.Vector3();
 function moveCamera(time){
  if(!vehicle)return;
@@ -575,6 +601,16 @@ function updateHUD(i){
   v.sectors.forEach((sector,i)=>{const cell=$(`[data-sector-cell="${i+1}"]`);cell.className=`sector-cell ${sector.status}`+(i===v.active&&!v.hold&&lapTimer.start!==null?' active':'');$(`[data-sector="${i+1}"]`).textContent=Number.isFinite(sector.value)?sector.value.toFixed(3):i===v.active&&lapTimer.start!==null?(lapTimer.time-lapTimer.sectors.reduce((a,b)=>a+b,0)).toFixed(3):'—';$(`[data-sector-delta="${i+1}"]`).textContent=sector.status==='invalid'?'无效':Number.isFinite(sector.delta)?signed(sector.delta):Number.isFinite(sector.value)?'基准成绩':i===v.active&&lapTimer.start!==null?'进行中':'待计时';});
  }
 }
+function renderView(){
+ const driving=mode==='drive';
+ if(sceneryChanged()){
+  garage.probeKey=null;
+  refreshScene();
+ }
+ if(!driving)garage.polishedFloor.capture(renderer,camera,quality);
+ const motion=driving&&!paused&&!photographing&&!rewinding&&!inspectDamage&&!reducedMotion&&blurMode==='auto';
+ optics.render(driving?city.scene:garage,camera,period,motion?state.speed:0);
+}
 let lastCollision=0;
 function animate(timestamp){
  requestAnimationFrame(animate);if(!renderer||document.hidden){lastTime=0;return;}
@@ -584,7 +620,7 @@ function animate(timestamp){
   if(padState&&!photographing&&!$('dialog[open]')){const edge=padState.edges;if(edge.pause){setPaused(!paused);if(!paused)startAudio();}if(!paused){if(edge.camera)cycleCamera();if(manual&&edge.shiftUp)doShift(1);if(manual&&edge.shiftDown)doShift(-1);}}
   if(photographing){
    moveCamera(timestamp/1000);
-   renderer.render(city.scene,camera);
+   renderView();
    sfx?.update({muted:true});
    return;
   }
@@ -632,11 +668,12 @@ function animate(timestamp){
   sfx?.update({slip:slide,speed:Math.abs(state.speed),volume,muted:!sound||paused||rewinding,offRoad});
   if(audioSource&&audioGain){audioSource.playbackRate.setTargetAtTime(clamp(state.rpm/3000,.45,2.5),audioContext.currentTime,.05);audioGain.gain.setTargetAtTime(sound&&!paused&&!rewinding&&!state.damage.disabled?volume*(.3+state.throttle*.5):0,audioContext.currentTime,.08);}
  }
- moveCamera(timestamp/1000);renderer.render(mode==='drive'?city.scene:garage,camera);
+ moveCamera(timestamp/1000);renderView();
 }
 try{
  renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.95;renderer.shadowMap.enabled=quality!=='low';renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  $('#viewport').append(renderer.domElement);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();if(mode==='drive')setPaused(true);fatal(new Error('图形渲染已中断，请关闭其他占用显卡的页面后重新载入。'));});
+ optics=createOptics(renderer);
  garage=createGarage();studioMap=makeEnvironment(renderer);refreshScene();camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.025,5000);resize();addEventListener('resize',resize);const initialFilter=carsInCollection('modern').some(c=>c.id===selected.id)?'modern':'classic';$$('[data-filter]').forEach(b=>{const active=b.dataset.filter===initialFilter;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));});renderCards(initialFilter);selectCar(selected);requestAnimationFrame(animate);
 }catch(error){fatal(new Error('无法启动三维画面。请使用支持 WebGL 2 的浏览器并开启硬件加速。'+error.message));}
 
@@ -684,6 +721,7 @@ function showChallenges(){
  }
  $('#challenge-confirm').disabled=loading||!vehicle||starting;
  $('#session-choice').hidden=mode==='drive';
+ setupSeats(selected.id);
  const pace=$('#q-pace'),index=Math.max(0,pace.selectedIndex);
  pace.replaceChildren();
  targetsFor(destination).filter(t=>t.kind==='game').forEach((t,i)=>{

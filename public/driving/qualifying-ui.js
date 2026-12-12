@@ -1,22 +1,89 @@
 import {formatLap} from './circuit-data.js?v=0.10.1';
-import {remainingClock,splitColor} from './qualifying.js';
+import {GRID,remainingClock,splitColor} from './qualifying.js?v=0.15.0';
 
 const $=id=>document.getElementById(id);
 const signed=n=>(n>0?'+':'')+n.toFixed(3);
-const lap=t=>t===null?'NO TIME':formatLap(t);
+const lap=t=>t===null?'—':formatLap(t);
 function timeGap(r,leader){
   if(r.best===null)return '—';
   return r===leader?'LEADER':signed(r.best-leader.best);
 }
-function row(r,pos,value,extra){
-  const el=document.createElement('div');
-  el.className='q-row'+(r.code==='YOU'?' q-me':'');
-  el.style.setProperty('--team',r.color);
-  for(const [tag,content] of [['span',pos],['strong',r.code],['span',value],['span',extra]]){
-    if(content===undefined)continue;
-    const item=document.createElement(tag);item.textContent=content;el.append(item);
+
+export function setupSeats(car){
+  const select=$('q-seat');
+  if(!select.options.length){
+    let group;
+    for(const r of GRID){
+      if(group?.label!==r.team){
+        group=document.createElement('optgroup');group.label=r.team;select.append(group);
+      }
+      group.append(new Option(`#${r.number} ${r.zh} · ${r.name}`,r.code));
+    }
+    select.onchange=()=>{
+      select.style.borderLeftColor=GRID.find(r=>r.code===select.value).color;
+      try{localStorage.setItem('myracing-seat-2026-'+select.dataset.car,select.value);}catch{}
+    };
   }
+  if(select.dataset.car===car)return;
+  select.dataset.car=car;
+  let saved;
+  try{saved=localStorage.getItem('myracing-seat-2026-'+car);}catch{}
+  select.value=GRID.some(r=>r.code===saved)?saved:({RB19:'VER',W33:'RUS'}[car]||'NOR');
+  select.style.borderLeftColor=GRID.find(r=>r.code===select.value).color;
+}
+
+function status(r,elapsed,timer){
+  if(r.player)return timer.start===null?'OUT':timer.valid?'PUSH':'DEL';
+  return elapsed<r.out?'PIT':elapsed<r.flying?'OUT':'PUSH';
+}
+const statusText={PIT:'维修区',OUT:'出场圈',PUSH:'飞驰圈',DEL:'无效圈'};
+function element(tag,text,cls){
+  const el=document.createElement(tag);el.textContent=text;
+  if(cls)el.className=cls;
   return el;
+}
+function row(r,pos,value,extra){
+  const full=extra!==undefined;
+  const el=document.createElement('div');
+  el.className='q-row'+(r.player?' q-me':'');
+  el.style.setProperty('--team',r.color);
+  const driver=element('strong',full?r.name:r.code,'q-name');
+  if(r.player)driver.append(element('em','你'));
+  if(full)driver.append(element('small',`#${r.number}  ${r.code} · ${r.team}`));
+  el.append(element('span',r.best===null?(r.player&&!full?'你':'–'):pos,'q-rank'),driver);
+  if(!full){
+    const detail=element('span',r.zh,'q-detail');
+    detail.append(element('small',r.team));el.append(detail);
+  }
+  const mark=element('span',value,'q-mark');
+  if(statusText[value]){mark.dataset.state=value;mark.setAttribute('aria-label',statusText[value]);}
+  if(pos===1&&r.best!==null)el.classList.add('q-leader');
+  el.append(mark);
+  if(full)el.append(element('span',extra,'q-gap'));
+  return el;
+}
+
+// Until a valid lap is posted there is no position. Show the first cars leaving
+// the pits, then replace them with the leaders, the cut battle and the player.
+export function towerRows(q,small){
+  const {rows,you,stage}=q;
+  const timed=rows.filter(r=>r.best!==null);
+  const visible=new Set(timed.slice(0,small?1:3));
+  if(stage.cut&&timed.length>=stage.cut){
+    visible.add(timed[stage.cut-1]);
+    if(timed.length>stage.cut)visible.add(timed[stage.cut]);
+  }
+  if(you.best!==null){
+    const i=timed.indexOf(you);
+    visible.add(you);
+    if(!small&&i>0)visible.add(timed[i-1]);
+    if(!small&&i+1<timed.length)visible.add(timed[i+1]);
+  }
+  const result=timed.filter(r=>visible.has(r));
+  const pending=rows.filter(r=>!r.player&&r.best===null).sort((a,b)=>a.out-b.out);
+  result.push(...pending.slice(0,Math.max(0,(small?2:4)-result.length)));
+  if(you.best===null)result.push(you);
+  return result;
 }
 
 let lastSession,stamp;
@@ -29,6 +96,7 @@ export function updateQualifying(q,timer){
   $('q-live').classList.toggle('flag',q.flag);
   $('q-round').textContent=stage.name;
   $('q-live').style.setProperty('--driver-color',you.color);
+  $('q-code').textContent=you.code+' · '+you.number;
   $('q-position').textContent=you.best===null?'—':'P'+position;
   $('q-state').textContent=timer.start===null?'出场圈 · 驶过计时线':!timer.valid?'无效 · '+timer.reason:
     timer.trackWarning?'立即返回赛道':q.flag?'最后飞驰圈':'FLYING LAP　'+String(timer.lap).padStart(2,'0');
@@ -47,42 +115,50 @@ export function updateQualifying(q,timer){
     cell.classList.toggle('active',!hold&&timer.start!==null&&timer.sectors.length===i);
   });
   const small=innerWidth<760||innerHeight<670;
-  const key=[q.revision,clock,small].join('/');
+  const key=[q.revision,clock,small,status(you,q.elapsed,timer)].join('/');
   if(lastSession===q&&stamp===key)return;
   stamp=key;lastSession=q;
-  const list=$('q-rows');
-  list.replaceChildren();
-  // Always show P1, the cutoff and the player, even on a phone.
-  let prev=0;
-  rows.forEach((r,i)=>{
-    const p=i+1;
-    if(p>(small?1:3)&&Math.abs(position-p)>(small?0:1)&&p!==limit&&p!==limit+1)return;
-    const value=r.best===null?(r===you?'NO TIME':q.elapsed<r.out?'PIT':'OUT'):
-      p===1||p===limit?lap(r.best):timeGap(r,rows[0]);
+  const count=rows.filter(r=>r.best!==null).length;
+  $('q-progress').style.transform=`scaleX(${q.remaining/stage.seconds})`;
+  $('q-count').textContent=cutoff.best===null?'车手  /  车队':`已计时  ${count} / ${rows.length}`;
+  $('q-column').textContent=count?'最快圈 / 差距':'车手状态';
+  const items=[];
+  let previous=0;
+  for(const r of towerRows(q,small)){
+    const p=rows.indexOf(r)+1;
+    const value=r.best===null?status(r,q.elapsed,timer):p===1?lap(r.best):timeGap(r,rows[0]);
     const item=row(r,p,value);
-    if(p>prev+1)item.classList.add('q-jump');
-    if(stage.cut&&p===limit+1)item.classList.add('q-out');
-    list.append(item);prev=p;
-  });
-  $('q-line').textContent=stage.cut?'P'+limit+' 晋级线':'杆位';
-  $('q-cutoff').textContent=lap(cutoff.best);
+    if(r.best!==null&&p>previous+1)item.classList.add('q-jump');
+    if(stage.cut&&p===limit+1&&r.best!==null)item.classList.add('q-out');
+    items.push(item);previous=p;
+  }
+  $('q-rows').replaceChildren(...items);
+  const pending=cutoff.best===null;
+  $('q-line').textContent=stage.cut?(pending?`前 ${limit} 晋级`:`P${limit} 晋级线`):'杆位';
+  $('q-cutoff').textContent=pending?`已计时 ${count}/${rows.length}`:lap(cutoff.best);
+  $('q-live').classList.toggle('pending',pending);
+  $('q-live').classList.toggle('outside',!!stage.cut&&!pending&&position>limit);
 }
 
-export function showClassification(q,track){
-  const {rows,stage,you}=q;
+export function showClassification(q,track,timer){
+  const {rows,stage,you,finished}=q;
   const result=q.through?'晋级 Q'+(q.index+2):you.best===null?'无有效圈':stage.cut?'未晋级':q.position===1?'杆位':'排位完成';
-  $('q-location').textContent=track+'　/　'+stage.name+'　/　模拟排名';
-  $('q-result-title').textContent='P'+q.position+'　'+result;
-  $('q-summary').textContent='本节最佳　'+lap(you.best)+'　 · 　'+(stage.cut?'P'+stage.cut+' 晋级线　'+lap(rows[stage.cut-1].best):'杆位　'+lap(rows[0].best));
+  $('q-location').textContent=track+'　/　'+stage.name+'　/　模拟计时';
+  $('q-result-title').textContent=finished?((you.best===null?'':'P'+q.position+'　')+result):`全场排名　${remainingClock(q.remaining)}`;
+  $('q-summary').textContent=`${you.zh} · ${you.team}　最佳 ${lap(you.best)}　`+(stage.cut?'P'+stage.cut+' 晋级线 '+lap(rows[stage.cut-1].best):'杆位 '+lap(rows[0].best));
   const list=$('q-standings');list.replaceChildren();
   rows.forEach((r,i)=>{
-    const item=row(r,i+1,lap(r.best),timeGap(r,rows[0]));
-    if(stage.cut&&i===stage.cut)item.classList.add('q-out');
+    const value=!finished&&r.best===null?statusText[status(r,q.elapsed,timer)]:lap(r.best);
+    const item=row(r,i+1,value,timeGap(r,rows[0]));
+    if(stage.cut&&i===stage.cut&&rows[i-1].best!==null)item.classList.add('q-out');
     list.append(item);
   });
   q.eliminated.forEach((r,i)=>list.append(row(r,rows.length+i+1,lap(r.best),rows.length+i>=16?'Q1 OUT':'Q2 OUT')));
+  $('q-return').hidden=finished;
+  $('q-next').parentElement.hidden=!finished;
   $('q-next').textContent=q.through?'进入 Q'+(q.index+2)+' →':'重开排位赛';
   $('q-results').showModal();
-  $('q-next').focus();
+  $(finished?'q-next':'q-return').focus();
+  list.scrollTop=0;
   list.querySelector('.q-me').scrollIntoView({block:'nearest'});
 }

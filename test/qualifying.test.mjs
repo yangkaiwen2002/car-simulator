@@ -1,13 +1,43 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {createQualifying,remainingClock,splitColor} from '../public/driving/qualifying.js';
+import {createQualifying,remainingClock,splitColor,GRID} from '../public/driving/qualifying.js';
+import {towerRows} from '../public/driving/qualifying-ui.js';
 import {buildRoute,createLapTimer} from '../public/driving/circuit-data.js';
 import {addAtmosphere,validPeriod} from '../public/driving/atmosphere.js';
 import {createPhotoCamera} from '../public/driving/photo.js';
 import * as THREE from '../public/vendor/three.module.min.js';
 
 const lap=(time,valid=true)=>({valid,time,sectors:[time*.3,time*.4,time*.3]});
+test('selecting a seat replaces exactly one time feed and preserves the driver through retry and progression',()=>{
+ const teams=Object.groupBy(GRID,d=>d.team);
+ assert.equal(Object.keys(teams).length,11);
+ assert.ok(Object.values(teams).every(pair=>pair.length===2&&pair[0].color===pair[1].color));
+ for(const field of ['number','code','name','zh'])assert.equal(new Set(GRID.map(d=>d[field])).size,22);
+ assert.throws(()=>createQualifying(105,'YOU'),RangeError);
+ for(const driver of GRID){
+  const q=createQualifying(105,driver.code);
+  q.tick(330,{start:null});
+  assert.deepEqual(q.rows.filter(r=>r.best===null),[q.you]);
+  assert.ok(q.rows[20].best-q.rows[0].best<105*.04);
+  q.lap(lap(80));q.finish();q.next();q.reset();
+  assert.equal(q.you.name,driver.name);assert.equal(q.you.team,driver.team);
+  assert.equal(q.rows.filter(r=>r.player).length,1);
+ }
+});
+test('tower waits for times before showing cutoff ranks and keeps the leader, bubble and player visible',()=>{
+ const q=createQualifying(105,'HAM');
+ assert.equal(towerRows(q,false).at(-1),q.you);
+ assert.ok(!towerRows(q,false).includes(q.rows[15]));
+ q.tick(270,{start:null});
+ for(const small of [true,false]){
+  const list=towerRows(q,small);
+  for(const driver of [q.rows[0],q.rows[15],q.rows[16],q.you])assert.ok(list.includes(driver));
+ }
+ q.lap(lap(70));
+ const list=towerRows(q,false);
+ assert.equal(list[0],q.you);assert.equal(list.length,new Set(list).size);
+});
 test('22 entrants advance to 16 and 10, each session scores only fresh valid laps',()=>{
  const q=createQualifying(105);
  for(const [i,count,minutes] of [[0,22,18],[1,16,15],[2,10,13]]){

@@ -1,41 +1,24 @@
 import * as THREE from '../vendor/three.module.min.js';
 
+import {landscapeMap} from './landscape.js';
+
 // One palette drives the sky, direct light, bounce light and distance haze.
 export const PERIODS = {
   day: {
     label:'晴昼', zenith:'#175195', horizon:'#c8e8fc', cloud:'#fffef9', ridge:'#254f59',
-    sun:'#fff1dc', sky:'#d6edff', ground:'#948675', power:3.45, bounce:1.45, env:.41, elevation:.76,
+    sun:'#fff1dc', sky:'#d6edff', ground:'#948675', power:3.35, bounce:1.38, env:.48, elevation:.76,
   },
   sunset: {
     label:'落日', zenith:'#364a89', horizon:'#ffbd8b', cloud:'#ffe6c6', ridge:'#443856',
-    sun:'#ffbd7a', sky:'#ffdccc', ground:'#9d7978', power:4.1, bounce:1.56, env:.5, elevation:.19,
+    sun:'#ffc082', sky:'#cad9ff', ground:'#ab8378', power:4.45, bounce:1.66, env:.64, elevation:.218,
   },
   dusk: {
     label:'蓝调', zenith:'#091138', horizon:'#ca8eb3', cloud:'#9da0da', ridge:'#151d43',
-    sun:'#a9c6ff', sky:'#9bbffd', ground:'#726294', power:1.58, bounce:1.3, env:.32, elevation:.32,
+    sun:'#a9c6ff', sky:'#9bbffd', ground:'#726294', power:1.35, bounce:1.32, env:.48, elevation:.32,
   },
 };
 export function validPeriod(id) {
   return Object.hasOwn(PERIODS,id) ? id : 'sunset';
-}
-
-// Filtered repeating noise lets all five courses share a single small texture.
-let noiseMap;
-function noiseTexture() {
-  if (noiseMap) return noiseMap;
-  let seed=793;
-  const bytes=new Uint8Array(256*256);
-  for(let i=0;i<bytes.length;i++) {
-    seed=(Math.imul(1664525,seed)+1013904223)>>>0;
-    bytes[i]=seed>>>24;
-  }
-  noiseMap=new THREE.DataTexture(bytes,256,256,THREE.RedFormat);
-  noiseMap.wrapS=noiseMap.wrapT=THREE.RepeatWrapping;
-  noiseMap.magFilter=THREE.LinearFilter;
-  noiseMap.minFilter=THREE.LinearMipMapLinearFilter;
-  noiseMap.generateMipmaps=true;
-  noiseMap.needsUpdate=true;
-  return noiseMap;
 }
 
 const vertexShader=`
@@ -49,56 +32,72 @@ const vertexShader=`
 
 const fragmentShader=`
   varying vec3 ray;
-  uniform sampler2D grain;
+  uniform sampler2D cloudMap,rangeMap;
   uniform vec3 zenith,horizon,cloud,ridge,sunDir;
-  uniform float relief,twilight;
-  float noiseAt(vec2 p){return texture2D(grain,p/256.).r;}
-  float fbm(vec2 p){
-    return noiseAt(p)*.49 + noiseAt(p*2.01)*.26 + noiseAt(p*4.05)*.15 + noiseAt(p*8.3)*.10;
-  }
+  uniform float relief,twilight,golden,heading;
+  uniform bool cloudsReady,rangesReady;
   void main(){
     vec3 d=normalize(ray);
     float y=max(d.y,0.);
-    float distanceToSun=length(d-sunDir);
-    float halo=exp(-4.*distanceToSun);
-    vec3 sky=mix(zenith,horizon,exp(-4.6*y));
-    vec2 plane=d.xz/max(.055,y+.04);
-    vec2 cloudUV=plane*vec2(1.35,2.6)+17.;
-    float n=.82*fbm(cloudUV)+.18*fbm(cloudUV*7.);
-    n+=.06*(noiseAt(plane*80.)-.5);
-    float cover=smoothstep(.45,.65,n)*smoothstep(.015,.24,y);
-    sky=mix(sky,mix(cloud*.45,cloud,smoothstep(.44,.64,n+halo*.3)),cover*.84);
-    vec3 glow=mix(vec3(1.6,.75,.28),vec3(.35,.45,.9),twilight);
-    sky+=glow*halo*(.78-cover*.4);
-    sky+=vec3(1.,.86,.73)*(exp(-30.*distanceToSun)*1.5+2.*(1.-smoothstep(.021,.023,distanceToSun)));
-    if(d.y < .31 && d.y > -.40){
-      // Sample closed circles in noise space, so the horizon has no longitude seam.
-      vec2 a=normalize(d.xz);
-      for(int i=0;i<3;i++){
-        float k=float(i);
-        vec2 uv=a*(3.+k*3.3)+k*33.;
-        float h=(.037+.21*fbm(uv)-k*.049+.006*noiseAt(uv*33.))*relief;
-        float face=fbm(uv*5.+vec2(d.y*63.,d.y*33.));
-        float sunlit=smoothstep(.45,.7,face)*smoothstep(.0,.09,d.y)*.24;
-        vec3 hill=mix(ridge,horizon,.04+.205*(2.-k)+.12*face+sunlit);
-        hill+=glow*halo*(.48-.18*k);
-        hill=mix(hill,horizon,.21*(1.-smoothstep(-.012,.048,d.y)));
-        sky=mix(sky,hill,1.-smoothstep(h-.001,h+.001,d.y));
-      }
+    float sunDistance=length(d-sunDir);
+    float halo=exp(-4.6*sunDistance);
+    float day=1.-twilight-golden;
+    vec3 sky=mix(zenith,horizon,exp(-4.8*y));
+    // Fold longitude at the edges of the panoramas, keeping both poles continuous.
+    float theta=atan(d.x,d.z+.000001)-heading;
+    float u=acos(clamp(cos(theta+.52*3.14159),-1.,1.))*.31831;
+    vec3 cloudSample=texture2D(cloudMap,vec2(u,y*1.25)).rgb;
+    float cover=smoothstep(.035,.73,cloudSample.r)*smoothstep(.025,.18,y);
+    if(cloudsReady){
+      vec3 glowEdge=mix(cloud*.18,cloud*1.44,smoothstep(.08,.8,cloudSample.r));
+      vec3 colour=mix(sky*.79,glowEdge,clamp(cover*1.55,0.,1.));
+      colour=mix(colour,cloudSample*1.32,day*.88);
+      sky=mix(sky,colour,(1.-smoothstep(.62,.82,y))*smoothstep(.0,.07,y));
+    }
+    vec3 glow=mix(vec3(1.,.83,.64),vec3(1.,.42,.14),golden);
+    sky+=glow*halo*(1.22-cover*.53)*(1.-twilight);
+    sky+=mix(vec3(1.,.86,.67),vec3(.55,.72,1.),twilight)*(
+      exp(-35.*sunDistance)*2.4+12.*(1.-smoothstep(.012,.014,sunDistance)))*(1.-twilight*.94);
+    float v=.145+d.y/(.40*relief);
+    float longitude=acos(clamp(cos(2.*theta+1.42+.16*sin(theta*5.)),-1.,1.))*.31831;
+    // Below the panorama, fade into the valley instead of stretching its last texel.
+    vec3 land=texture2D(rangeMap,vec2(longitude,abs(v))).rgb;
+    if(rangesReady && v<.67){
+      // Key just the clear blue sky above the peaks. Snow and shaded slopes keep their colour.
+      float blue=smoothstep(.68,.90,land.b)*smoothstep(.21,.39,land.b-land.r);
+      float mask=(1.-blue*smoothstep(.41,.52,v))*(1.-smoothstep(.615,.66,v));
+      float albedo=dot(land,vec3(.25,.57,.18));
+      vec3 rocks=mix(land*.72,vec3(1.07,.64,.47)*albedo,golden);
+      rocks=mix(rocks,land*vec3(.42,.42,.67),twilight);
+      vec3 haze=mix(ridge,horizon,.17+.18*smoothstep(.05,.55,v));
+      rocks=mix(rocks,haze,.29+.26*smoothstep(.27,.57,v));
+      rocks+=glow*halo*(.08+.44*golden);
+      rocks=mix(haze*.62+glow*halo*.17,rocks,smoothstep(-.14,.08,v));
+      sky=mix(sky,rocks,mask);
+    }else if(!rangesReady){
+      float h=relief*(.075+.018*sin(12.*theta)+.026*sin(7.*theta));
+      sky=mix(sky,mix(ridge,horizon,.28),1.-smoothstep(h-.001,h+.001,d.y));
     }
     gl_FragColor=vec4(sky,1.);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
 
 export function addAtmosphere(scene,sun,hemi,{heading=0,relief=1,studio=false}={}) {
   const uniforms={
-    grain:{value:noiseTexture()}, sunDir:{value:new THREE.Vector3()}, relief:{value:relief},
+    cloudMap:{value:landscapeMap('cirrus.jpg')},rangeMap:{value:landscapeMap('foothills.jpg')},
+    cloudsReady:{value:false},rangesReady:{value:false},heading:{value:heading},golden:{value:0},
+    sunDir:{value:new THREE.Vector3()}, relief:{value:relief},
     twilight:{value:0},
   };
   for(const key of ['zenith','horizon','cloud','ridge'])uniforms[key]={value:new THREE.Color()};
   const sky=new THREE.Mesh(new THREE.BoxGeometry(2,2,2),new THREE.ShaderMaterial({
-    uniforms,vertexShader,fragmentShader,side:THREE.BackSide,depthWrite:false,toneMapped:false,
+    uniforms,vertexShader,fragmentShader,side:THREE.BackSide,depthWrite:false,
   }));
+  sky.onBeforeRender=()=>{
+    uniforms.cloudsReady.value=!!uniforms.cloudMap.value.image;
+    uniforms.rangesReady.value=!!uniforms.rangeMap.value.image;
+  };
   sky.frustumCulled=false;
   sky.renderOrder=100;
   scene.add(sky);
@@ -111,8 +110,9 @@ export function addAtmosphere(scene,sun,hemi,{heading=0,relief=1,studio=false}={
     const preset=PERIODS[validPeriod(period)];
     for(const key of ['zenith','horizon','cloud','ridge'])uniforms[key].value.set(preset[key]);
     uniforms.twilight.value=period==='dusk'?1:0;
-    const elevation=studio&&period==='sunset'?.092:preset.elevation;
-    const angle=heading-(studio?.15:.43), cos=Math.cos(elevation);
+    uniforms.golden.value=period==='sunset'?1:0;
+    const elevation=studio&&period==='sunset'?.117:preset.elevation;
+    const angle=heading-(studio?.22:.43), cos=Math.cos(elevation);
     uniforms.sunDir.value.set(Math.sin(angle)*cos,Math.sin(elevation),Math.cos(angle)*cos);
     offset.copy(uniforms.sunDir.value).multiplyScalar(studio?12:145);
     sun.color.set(preset.sun);
@@ -125,7 +125,7 @@ export function addAtmosphere(scene,sun,hemi,{heading=0,relief=1,studio=false}={
     const {x,y,z}=sun.target.position;
     follow(x,y,z);
   }
-  return {apply,follow,sun};
+  return {apply,follow,sun,direction:uniforms.sunDir.value};
 }
 
 // Capture once on scene/lighting changes, never on the animation loop.

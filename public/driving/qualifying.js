@@ -4,9 +4,27 @@ export const STAGES=[
   {name:'Q2',seconds:15*60,field:16,cut:10},
   {name:'Q3',seconds:13*60,field:10,cut:0},
 ];
-const codes='ALV KIM RUS DAV KOV MAR RAY SIL VIN ARA LEI LIN LIU DUB ROY BAI ITO KAI ROM VAN ZEN'.split(' ');
-const colors=['#ff802d','#4be0d0','#e94c5d','#508aff','#25c6ff','#85df53','#ad9afa','#52bd90','#e7e9f1','#f49bbb','#efc068'];
-const player='YOU';
+// FIA 2026 Abu Dhabi GP, Doc 13, race entries only (not FP1 substitutes).
+// Names and numbers identify timing slots. Pace and run plans are game data.
+export const GRID=[
+  ['McLaren',        '#ff8700',[81,'PIA','Oscar Piastri','皮亚斯特里'],[1,'NOR','Lando Norris','诺里斯']],
+  ['Mercedes',       '#29e1c2',[63,'RUS','George Russell','拉塞尔'],[12,'ANT','Kimi Antonelli','安东内利']],
+  ['Red Bull Racing','#5086ff',[3,'VER','Max Verstappen','维斯塔潘'],[6,'HAD','Isack Hadjar','哈贾尔']],
+  ['Ferrari',        '#ff3545',[16,'LEC','Charles Leclerc','勒克莱尔'],[44,'HAM','Lewis Hamilton','汉密尔顿']],
+  ['Williams',       '#19baff',[23,'ALB','Alexander Albon','阿尔本'],[55,'SAI','Carlos Sainz','塞恩斯']],
+  ['Racing Bulls',   '#a6b9ff',[41,'LIN','Arvid Lindblad','林德布拉德'],[30,'LAW','Liam Lawson','劳森']],
+  ['Aston Martin',   '#16b18c',[18,'STR','Lance Stroll','斯特罗尔'],[14,'ALO','Fernando Alonso','阿隆索']],
+  ['Haas F1 Team',   '#e4e9f3',[51,'CAM','Rafael Câmara','卡马拉'],[87,'BEA','Oliver Bearman','比尔曼']],
+  ['Audi',           '#ff6944',[27,'HUL','Nico Hülkenberg','霍肯伯格'],[5,'BOR','Gabriel Bortoleto','博托莱托']],
+  ['Alpine',         '#ff9ed0',[10,'GAS','Pierre Gasly','加斯利'],[43,'COL','Franco Colapinto','科拉平托']],
+  ['Cadillac',       '#cdb58e',[11,'PER','Sergio Pérez','佩雷兹'],[77,'BOT','Valtteri Bottas','博塔斯']],
+].flatMap(([team,color,...pair])=>pair.map(([number,code,name,zh])=>({team,color,number,code,name,zh})));
+// Simulated offset in thousandths of a lap relative to the chosen pace.
+// Partners share a base, with small changes per driver, session and run.
+const teamPace={
+  Mercedes:-10,'Red Bull Racing':-9,McLaren:-8,Ferrari:-7,'Racing Bulls':-3,
+  Alpine:0,Audi:2,Williams:3,'Haas F1 Team':4,'Aston Martin':10,Cadillac:16,
+};
 const ms=n=>Math.round(n*1000)/1000;
 export function remainingClock(seconds) {
   const s=Math.max(0,Math.ceil(seconds-1e-7));
@@ -20,10 +38,11 @@ export function splitColor(value,personal,fastest,valid) {
   return 'yellow';
 }
 
-export function createQualifying(target){
+export function createQualifying(target,seat='NOR'){
   if(!Number.isFinite(target)||target<=0)throw new RangeError('Invalid qualifying target');
-  const drivers=[...codes,player].map((code,i)=>({
-    code,color:colors[Math.floor(i/2)],pace:target*(.9+.014*((i*13)%21)),
+  if(!GRID.some(r=>r.code===seat))throw new RangeError('Unknown qualifying seat');
+  const drivers=GRID.map(driver=>({
+    ...driver,player:driver.code===seat,pace:target*(1+teamPace[driver.team]/1000),
   }));
   const q={index:0,eliminated:[],entries:drivers};
   let events,sequence;
@@ -35,19 +54,20 @@ export function createQualifying(target){
     q.rows=q.entries.map((driver,i)=>({
       ...driver,best:null,order:i,attempts:0,sectors:[Infinity,Infinity,Infinity],out:0,
     }));
-    q.you=q.rows.find(r=>r.code===player);
-    q.rows.forEach((r,i)=>{
+    q.you=q.rows.find(r=>r.player);
+    q.rows.forEach(r=>{
       if(r===q.you)return;
       // Seeded per driver and stage. Retrying keeps exactly the same opposition.
       const seed=drivers.findIndex(d=>d.code===r.code)*37+q.index*23;
-      const first=r.pace+5+seed%51;
+      r.out=1+seed%51;
+      r.flying=r.out+12;
+      const first=r.flying+r.pace;
       const last=Math.max(first,q.stage.seconds-24+seed%46);
-      r.out=first-r.pace;
       const runs=last-first>r.pace*3?[first,(first+last)/2,last]:
         last-first>r.pace+40?[first,last]:[first];
       runs.forEach((at,n)=>{
-        const variation=((seed*(n+1)*17)%31-15)*.0015;
-        const time=ms(r.pace*(1+variation+.017*(runs.length-n-1)-q.index*.009));
+        const variation=((seed*(n+1)*17+target*7)%31-15)*.00032;
+        const time=ms(r.pace*(1+variation+.0025*(runs.length-n-1)-q.index*.003));
         const a=ms(time*(.326+(seed%7-3)*.003)),b=ms(time*(.347+(seed%5-2)*.003));
         events.push({at,r,time,sectors:[a,b,ms(time-a-b)]});
       });
