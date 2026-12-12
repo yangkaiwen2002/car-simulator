@@ -1,16 +1,21 @@
+import {addFormulaDriver} from './formula-driver.js';
 import * as THREE from '../vendor/three.module.min.js';
 import {MeshoptDecoder} from '../vendor/meshopt_decoder.module.js';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {mcl39Cockpit} from './mcl39-cockpit.js';
 import {galaxyMaterial} from './galaxy-livery.js';
-import {formulaDisplay} from './formula-display.js';
+import {formulaDisplay} from './formula-display.js?v=0.14.0';
 import {damageVisuals} from './damage-visuals.js';
 import {splitP1Steering} from './p1-cockpit.js';
 
 export const GLTF_STEERING_AXES={MCL39:new THREE.Vector3(0,-1,0),W33:new THREE.Vector3(0,-1,0),RB19:new THREE.Vector3(0,-1,0),M4:new THREE.Vector3(0,-.955,.297).normalize(),P1:new THREE.Vector3(0,-.94,.342).normalize(),REV:new THREE.Vector3(0,-1,0)};
 
 export function updateGltfWheels(wheels,steering,state,dt,axis=GLTF_STEERING_AXES.REV){
- for(const w of wheels){w.pivot.rotation.z=w.front?state.steer:0;w.spin.rotation.x-=state.speed/w.radius*dt;}
+ for(const [i,w] of wheels.entries()){
+   w.pivot.rotation.z=state.sim?.steer[w.axleIndex??i]??(w.front?state.steer:0);
+   const angularSpeed=state.sim?.omega[w.axleIndex??i]??state.speed/w.radius;
+   w.spin.rotation.x-=angularSpeed*dt;
+ }
  // The baked glTF spindle points forward (+Y), away from the driver.
  // A left rack angle must rotate the rim top toward -X, unlike JOE's +Z spindle.
  steering.setRotationFromAxisAngle(axis,state.steer*9);
@@ -32,7 +37,19 @@ export async function loadGltfVehicle(car,config,specs,onProgress=()=>{}){
   let geo=m.geometry.clone();
   // Quantized model coordinates must become floats before baking metre transforms.
   if((car.id==='RB19'||car.id==='W33'))for(const key of ['position','normal']){const a=geo.getAttribute(key);if(a){const values=[];for(let i=0;i<a.count;i++)values.push(a.getX(i),a.getY(i),a.getZ(i));geo.setAttribute(key,new THREE.Float32BufferAttribute(values,3));}}
-  const material=m.material.clone(),name=material.name.toLowerCase();material.side=THREE.DoubleSide;
+  const name=m.material.name.toLowerCase();
+  const clearcoat=/^(main_body|body|front_wing|rear_wing|halo)$/.test(name)||(car.id==='M4'&&name==='material.001');
+  let material=m.material.clone();
+  if(clearcoat&&material.isMeshStandardMaterial){
+   if(!material.isMeshPhysicalMaterial){
+    const shell=new THREE.MeshPhysicalMaterial();
+    THREE.MeshStandardMaterial.prototype.copy.call(shell,material);
+    material=shell;
+   }
+   material.clearcoat=.62;
+   material.clearcoatRoughness=.17;
+  }
+  material.side=THREE.DoubleSide;
   if(car.id==='P1'&&name==='interior'){
    const parts=splitP1Steering(geo);geo.dispose();geo=parts.interior;
    parts.steering.applyMatrix4(matrix);parts.steering.computeBoundingBox();
@@ -42,6 +59,10 @@ export async function loadGltfVehicle(car,config,specs,onProgress=()=>{}){
   }
   geo.applyMatrix4(matrix);geo.computeBoundingBox();
   material.envMapIntensity=.8;
+  if(/^(front_tire|rear_tire|tyres?|tires?)$/.test(name)){
+   material.metalness=0;material.roughness=.92;material.roughnessMap=null;
+   material.normalScale?.setScalar(.35);
+  }
   if(car.id==='W33')galaxyMaterial(material,m.name);
   const painted=car.id!=='MCL39'&&(name==='main_body'||name==='body'||(car.id==='M4'&&name==='material.001'));
   if(car.id==='M4'){
@@ -77,8 +98,14 @@ export async function loadGltfVehicle(car,config,specs,onProgress=()=>{}){
  const steering=new THREE.Group();if(steeringParts.length){const box=new THREE.Box3();steeringParts.forEach(m=>box.union(m.geometry.boundingBox));const center=box.getCenter(new THREE.Vector3());steering.position.copy(center);for(const m of steeringParts){m.geometry.translate(-center.x,-center.y,-center.z);steering.add(m);}source.add(steering);}
  if(car.id==='MCL39')mcl39Cockpit(source,steering);
  specs.collider={hx:size.x*scale*.47,hz:car.modelLength*.49,cx:0,cz:0};
- const updateDisplay=car.id==='MCL39'?formulaDisplay(steering,2.5):(car.id==='RB19'||car.id==='W33')?formulaDisplay(steering,scale):()=>{};
+ // Reference the axle contact plane rather than external decorations in the model bounds.
+ if(car.formula){
+  const bottom=Math.min(...wheels.map(w=>w.pivot.position.z-w.radius));
+  if(Number.isFinite(bottom))source.position.y=THREE.MathUtils.clamp(.01-bottom,-.22,.02);
+ }
+ const driver=car.formula?addFormulaDriver(root,steering,car):null;
+ const updateDisplay=car.id==='MCL39'?formulaDisplay(steering,2.5,specs.redline):(car.id==='RB19'||car.id==='W33')?formulaDisplay(steering,scale,specs.redline):()=>{};
  const updateDamage=damageVisuals(root,source,bodyParts,specs);
  onProgress(1);
- return {root,source,eye:new THREE.Vector3(...car.eye),paint,bodyMaterial:bodyParts[0].material,wheels,steering,lift:0,collider:specs.collider,mass:specs.mass,update(state,dt){updateDamage(state);updateDisplay(state);updateGltfWheels(wheels,steering,state,dt,GLTF_STEERING_AXES[car.id]);}};
+ return {root,source,driver,eye:new THREE.Vector3(...car.eye),paint,bodyMaterial:bodyParts[0].material,wheels,steering,lift:0,collider:specs.collider,mass:specs.mass,update(state,dt){updateDamage(state);updateDisplay(state);updateGltfWheels(wheels,steering,state,dt,GLTF_STEERING_AXES[car.id]);}};
 }

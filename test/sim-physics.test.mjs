@@ -45,3 +45,46 @@ test('sliding heats the tires; reverse gear and rewind snapshots work with the w
  const back=createState();back.direction=-1;run('M4',3,{throttle:.5},back);assert.ok(back.speed<-2);
  const rewind=createRewind(),s=run('M4',1,{throttle:1});rewind.record(s,1);const kept=[...s.sim.omega];run('M4',1,{throttle:1},s);rewind.record(s,1);rewind.scrub(s,.1);assert.deepEqual(s.sim.omega,kept);
 });
+
+test('each tire separately crosses the painted kerb and gravel, causing asymmetric braking',()=>{
+ const input={road:{x:0,z:0,tx:0,tz:-1},halfWidth:8,brake:1,abs:true};
+ const s=moving(32,{x:7.6,z:0});
+ stepSim(s,input,specs.M4,H);
+ assert.deepEqual(s.sim.grip,[1,.92,1,.92]);
+ s.x=8.2;stepSim(s,input,specs.M4,H);
+ assert.deepEqual(s.sim.grip,[1,.55,1,.55]);
+ run('M4',.22,input,s);
+ assert.ok(Math.abs(s.yawRate)>.01);
+ assert.ok(s.sim.absPressure.some(p=>p<.99));
+});
+test('steering geometry, tire deflection and wheel lift respect the axle load budget',()=>{
+ const s=moving(22),p=specs.M4;
+ stepSim(s,{steer:.9},p,H);
+ assert.ok(s.sim.steer[0]>s.sim.steer[1]&&s.sim.steer[1]>0);
+ assert.ok(Math.abs(s.sim.relaxedSlip[0])<Math.abs(Math.tan(s.sim.slipAngle[0])));
+ s.sim.lateralG=45;s.loadAcceleration=-45;
+ const weight=p.mass*9.81+p.downforce*s.speed*s.speed;
+ stepSim(s,{steer:.9},p,H);
+ assert.ok(s.sim.load.every(x=>x>=0));
+ assert.ok(Math.abs(s.sim.load.reduce((x,y)=>x+y)-weight)<1e-6);
+});
+test('moving bias forward loads the front brakes and takes pressure off the rear',()=>{
+ const sample=brakeBias=>run('M4',.13,{brake:.45,brakeBias},moving(30)).sim.slipRatio;
+ const front=sample(5),rear=sample(-5);
+ assert.ok(front[0]<rear[0]&&front[2]>rear[2]);
+ assert.deepEqual(front,sample(15));
+});
+
+test('visual wheel rotation comes from the simulation, including a locked wheel and reverse spin',async()=>{
+ const {updateJoeWheels}=await import('../public/driving/joe.js');
+ const {updateGltfWheels}=await import('../public/driving/gltf-vehicle.js');
+ const {Group}=await import('../public/vendor/three.module.min.js');
+ const state={speed:30,steer:.06,sim:{omega:[0,40,90,-6],steer:[.07,.05,0,0]}};
+ for(const joe of [true,false]){
+  const wheels=[0,1,2,3].map(i=>({pivot:new Group(),spin:new Group(),front:i<2,radius:.3,axleIndex:i}));
+  if(joe){wheels.reverse();updateJoeWheels(wheels,new Group(),{'max-angle':450},.5,state,.5);wheels.reverse();}
+  else updateGltfWheels(wheels,new Group(),state,.5);
+  assert.deepEqual(wheels.map(w=>w.pivot.rotation.z),state.sim.steer);
+  assert.deepEqual(wheels.map(w=>w.spin.rotation.x),[0,-20,-45,3]);
+ }
+});
