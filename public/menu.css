@@ -157,3 +157,175 @@ dialog output { color: #ff8fb4; }
   .tile-kicker { font-size: 8px; letter-spacing: 1px; }.garage-count, .destination-card #destination-map { display: none; }.specs strong { font-size: 18px; }.specs span { font-size: 8px; }.car-era { font-size: 10px; margin: 6px 0 10px; }.car-brand { font-size: 9px; }.eyebrow { font-size: 9px; letter-spacing: 2px; }.tile-footer { font-size: 9px; }.showroom-status, .car-paint>span, .scene-caption, .loading-status { font-size: 9px; }
 }
 @media (max-height: 540px) and (min-width: 600px) { .topbar { height: 62px; }.tile-arrow { width: 30px; height: 30px; font-size: 13px; }.menu-tile { padding: 12px 14px; border-radius: 14px; } }
+
+/* Panorama showroom. Keep the entire central area free for orbiting. */
+:root {
+  --accent:#ff8150; --pink:#fd5e37;
+  --grad:linear-gradient(112deg,#ee3f21,#ff762c 65%,#ffac47);
+}
+.garage-ui {
+  background:linear-gradient(90deg,#0a101cf2, #09101c92 22%, transparent 51%),
+    linear-gradient(0deg,#080e18 1%,#080e18df 21%,transparent 43%),
+    linear-gradient(180deg,#071122e6,transparent 30%);
+}
+.topbar { height:clamp(68px,10vh,92px) }
+.topbar nav { gap:12px }
+.brand-mark,.driver-avatar { border-radius:5px; box-shadow:none }
+.nav { font-weight:600; color:#f0f4fc; border-radius:6px }
+.nav.active { background:#fff; color:#141922 }
+[data-section=home] .car-story {
+  left:var(--gutter); top:clamp(134px,23vh,320px); right:auto;
+  max-width:32%; text-align:left; text-shadow:0 2px 18px #08112044;
+}
+[data-section=home] .car-brand {
+  display:flex; align-items:center; gap:10px; color:#ffe2bd;
+  letter-spacing:2.5px; font-weight:700; font-size:clamp(11px,1vw,16px);
+}
+[data-section=home] .car-brand::before {
+  content:''; width:22px; height:11px; transform:skew(-25deg);
+  background:repeating-linear-gradient(90deg,#ff8139 0 5px, transparent 5px 8px);
+}
+[data-section=home] h1 {
+  font-size:clamp(44px,min(6.6vw,10vh),116px); letter-spacing:-.058em;
+  line-height:1; margin:12px 0; overflow-wrap:anywhere; text-transform:uppercase;
+}
+[data-section=home] h1.long-name { font-size:clamp(26px,min(3.4vw,5.3vh),58px) }
+[data-section=home] .specs { justify-content:flex-start; margin-top:clamp(14px,3.3vh,40px) }
+[data-section=home] .specs div:first-child { padding-left:0 }
+.car-era,.specs span,.scene-caption,.car-paint>span,.showroom-status,.description { color:#d6deea }
+.showroom-status { top:clamp(90px,13vh,136px) }
+.loading-status { color:#f8efe5 }
+body:not(.is-loading) .loading-status { display:none }
+.period-picker {
+  display:flex; gap:3px; padding:4px; border:1px solid #ffffff29;
+  background:#10182ac4; backdrop-filter:blur(12px); border-radius:30px;
+}
+.garage-ui>.period-picker { position:absolute; right:var(--gutter); top:clamp(88px,13vh,136px) }
+.period-picker button {
+  font-size:12px; color:#e5ebf9; padding:8px 14px; border-radius:22px; font-weight:600;
+  display:flex; align-items:center; gap:7px;
+}
+.period-picker button::before {
+  content:''; background:var(--sky); display:block; width:16px; height:16px;
+  border-radius:50%; box-shadow:inset 0 0 0 1px #fff4;
+}
+.period-picker button:hover { background:#ffffff22 }
+.period-picker button[aria-pressed=true] { background:#fff; color:#111621 }
+.home-menu { gap:14px; grid-template-columns:1.17fr 1fr 1fr }
+.menu-tile { border-radius:12px; box-shadow:0 6px 24px #0002; border-color:#ffffff33 }
+.menu-tile:focus-visible { outline:3px solid white; outline-offset:4px }
+.menu-tile:not(.play-tile) { background:linear-gradient(112deg,#202b3aed,#1e2b407a); }
+.menu-tile:not(.play-tile):hover { background:linear-gradient(112deg,#31405a,#35466597); }
+.play-tile { box-shadow:0 8px 28px #ff5b2226 }
+.play-tile::after {
+  position:absolute; top:-20%; right:-4%; width:47%; height:150%;
+  background:repeating-linear-gradient(90deg,transparent 0 15px,#fff2 15px 29px);
+  transform:skewX(-28deg); border-radius:0; mask-image:linear-gradient(90deg,transparent,#000);
+}
+.tile-chip { font:700 10px Arial; border:1px solid #fff9; border-radius:5px; background:transparent }
+.tile-kicker { letter-spacing:1.9px; color:#d3ddea }
+.tile-footer,.collection-tile .tile-footer { color:#d2dbeb }
+#destination-map { color:#ffac64; filter:drop-shadow(0 0 5px #ff7d3e66); right:15%; top:9%; height:54%; width:35% }
+.garage-count { color:#ffffff38; top:16%; right:17%; font-size:clamp(36px,4vw,68px) }
+.tile-arrow { border:0; font-size:26px }
+.destination-options svg,.track-city-icon,dialog .eyebrow,dialog output,.source-row a,.credits-link,.challenge-option a { color:#ffac79 }
+.destination-options button[aria-pressed=true],.challenge-option button[aria-pressed=true] { background:#ff713121 }
+.car-card.selected { background:linear-gradient(150deg,#ff762a36,#fff1); box-shadow:0 0 0 1.5px var(--accent) }
+.car-card.selected::after { color:#ffbc80 }
+.primary { box-shadow:0 8px 22px #ff5c2326 }
+@media (max-width:1100px) {
+ .topbar nav { gap:3px }
+ [data-section=home] .specs div { padding-right:11px }
+ [data-section=home] .specs div+div { padding-left:11px }
+ .specs strong { font-size:20px }
+ .tile-kicker { letter-spacing:1px }
+}
+@media (max-width:760px) and (min-height:541px), (max-width:599px) {
+ .topbar { height:105px }
+ .topbar nav { gap:0 }
+ .nav { font-size:11px; padding:0 8px }
+ .garage-ui { background:linear-gradient(180deg,#090f1ef5, #090f1e9c 20%,transparent 40%,transparent 53%,#080e18ee 77%,#080e18 98%) }
+ .showroom-status,.scene-caption { display:none }
+ .garage-ui>.period-picker { top:120px }
+ .period-picker button { font-size:10px; gap:4px; padding:7px 8px }
+ .period-picker button::before { width:11px; height:11px }
+ .garage-ui>.period-picker button::before { display:none }
+ .garage-ui .car-story,.garage-ui[data-section=garage] .car-story { top:124px; max-width:58% }
+ [data-section=home] .car-brand { font-size:9px; letter-spacing:1px }
+ [data-section=home] h1 { font-size:34px; margin:8px 0 }
+ [data-section=home] h1.long-name { font-size:20px }
+ [data-section=home] .specs { margin-top:10px }
+ .specs strong { font-size:17px }
+ .home-menu { grid-template-columns:1fr 1fr; gap:9px }
+ .menu-tile { padding:13px }
+ .loading-status { bottom:43%; left:var(--gutter) }
+ .tile-main strong { font-size:19px }
+ .tile-arrow { width:auto; font-size:17px }
+ .tile-kicker { font-size:8px; letter-spacing:.8px }
+ .garage-count,.destination-card #destination-map { display:none }
+}
+@media (max-height:700px) {
+ [data-section=home] .specs { display:none }
+ [data-section=home] .car-era { margin:6px 0 }
+}
+@media (max-height:540px) and (min-width:600px) {
+ .topbar { height:54px; gap:10px }
+ .topbar nav { gap:0 }
+ .showroom-status,.scene-caption,.car-paint>span,.garage-count,#destination-map { display:none }
+ .garage-ui>.period-picker { top:64px }
+ .period-picker button { padding:5px 9px; font-size:10px }
+ .garage-ui .car-story,.garage-ui[data-section=garage] .car-story { top:77px }
+ [data-section=home] h1 { font-size:35px; margin:8px 0 }
+ [data-section=home] .car-brand { font-size:10px }
+ .menu-tile { padding:11px }
+ .tile-arrow { width:auto; font-size:18px }
+}
+
+/* Separate preview controls from the collection strip on short screens. */
+[data-section=garage] .scene-caption { display:none }
+[data-section=garage] .showroom-controls,.car-search { background:#0a1220a8; border-radius:24px }
+.showroom-controls { padding-left:8px }
+@media(min-width:761px) and (max-height:790px) {
+ [data-section=garage] .car-story { top:110px; max-width:28vw }
+ [data-section=garage] .car-story h1.long-name { font-size:26px }
+ [data-section=garage] .car-story .description { margin:8px 0; max-height:44px }
+}
+@media(min-width:761px) and (max-height:700px) {
+ [data-section=garage] .description,[data-section=garage] .car-detail-line,[data-section=garage] .car-story .eyebrow { display:none }
+ [data-section=garage] .car-story { top:92px }
+ .showroom-status { display:none }
+}
+@media(max-width:760px) and (min-height:541px),(max-width:599px) {
+ [data-section=garage] #garage-drive { position:fixed; top:169px; right:var(--gutter); bottom:auto; padding:10px 11px; min-width:105px; font-size:11px }
+ [data-section=garage] .car-story h1.long-name { font-size:20px }
+ [data-section=garage] .car-story .specs { display:none }
+ [data-section=garage] .showroom-controls { bottom:281px }
+ .collection { bottom:42px }
+ .collection-heading { gap:6px; margin-bottom:8px }
+ .collection-title { display:none }
+ .filter-tabs { margin:0 auto }
+ .filter-tabs button { padding:6px 12px; font-size:11px }
+ .car-search { padding:6px 12px }
+ .car-card { height:130px }
+ .car-list { min-height:135px }
+ .car-card.selected::after { font-size:8px }
+ .card-meta { max-width:85px }
+}
+@media(max-height:540px) and (min-width:600px) {
+ [data-section=garage] .car-story { top:65px }
+ [data-section=garage] .car-era,[data-section=garage] .period-picker { display:none }
+ [data-section=garage] .car-story h1 { font-size:24px; margin:7px 0 }
+ [data-section=garage] #garage-drive { padding:9px; min-width:142px }
+ .collection { bottom:32px }
+ .collection-heading { gap:6px; margin-bottom:6px }
+ .filter-tabs button { padding:5px 11px; font-size:10px }
+ .car-card { height:100px }
+ .car-list { min-height:105px }
+ .card-image { height:57px }
+ .card-name { font-size:13px; bottom:25px }
+ .car-search { padding:5px 8px }
+ .collection-arrows button { height:28px; width:28px }
+ [data-section=garage] .showroom-controls { bottom:auto; top:60px; max-width:220px; flex-wrap:wrap; justify-content:end; gap:5px }
+ [data-section=garage] .glass-button { padding:8px 11px }
+ .showroom-controls .control-divider { display:none }
+}

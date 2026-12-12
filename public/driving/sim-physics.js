@@ -23,13 +23,41 @@ function createSim(p,s){
  // Entering mid-motion (mode switch, test set-up): wheels roll with the road and a sensible gear is engaged.
  const rolling=(s.speed||0)/p.radius;
  if(s.direction===1&&s.speed>3){let gear=1;while(gear<p.gears.length&&s.speed/p.radius*p.gears[gear-1]*p.finalDrive*60/(2*Math.PI)>p.redline*.8)gear++;s.gear=gear;}
- return {omega:[rolling,rolling,rolling,rolling],temp:[TIRE.start,TIRE.start,TIRE.start,TIRE.start],load:[0,0,0,0],slipRatio:[0,0,0,0],slipAngle:[0,0,0,0],usage:[0,0,0,0],lateralG:0,limiter:false,clutch:0,mass:p.mass};
+ return {
+  steer:[0,0,0,0],grip:[1,1,1,1],absPressure:[1,1,1,1],relaxedSlip:[0,0,0,0],
+  omega:[rolling,rolling,rolling,rolling],temp:[TIRE.start,TIRE.start,TIRE.start,TIRE.start],load:[0,0,0,0],slipRatio:[0,0,0,0],slipAngle:[0,0,0,0],usage:[0,0,0,0],lateralG:0,limiter:false,clutch:0,mass:p.mass};
 }
 // Wheel order: front-left, front-right, rear-left, rear-right. x is metres to the right, y forward.
 function layout(p){
  const a=p.frontAxle||p.wheelbase*.5,b=p.rearAxle||p.wheelbase*.5,tf=(p.trackFront||1.55)/2,tr=(p.trackRear||1.55)/2;
  return [{x:-tf,y:a,front:true},{x:tf,y:a,front:true},{x:-tr,y:-b,front:false},{x:tr,y:-b,front:false}];
 }
+// Settings use percentage points relative to the model's original brake split.
+export function brakeBalance(p,trim=0){
+ const front=p.brakeAxles?.front??p.brakeForce*.65;
+ const rear=p.brakeAxles?.rear??p.brakeForce*.35;
+ return clamp(front/(front+rear)+clamp(trim,-5,5)/100,.4,.85);
+}
+
+// A local tangent plane keeps both axles on the same segment at switchbacks.
+export function contactGrip(state,wheel,input){
+ const road=input.road;
+ if(!road)return input.offRoad?.55:1;
+ const c=Math.cos(state.yaw),sn=Math.sin(state.yaw);
+ const dx=state.x-road.x+c*wheel.x-sn*wheel.y;
+ const dz=state.z-road.z-sn*wheel.x-c*wheel.y;
+ const edge=Math.abs(dx*road.tz-dz*road.tx)-input.halfWidth;
+ if(edge<=0)return 1;
+ if(edge<=.8)return .92;
+ return .55;
+}
+function loadPair(load,index,base,transfer){
+ // Once an inside wheel lifts, the outside wheel carries the axle's total.
+ const shift=clamp(transfer,-base,base);
+ load[index]=base+shift;
+ load[index+1]=base-shift;
+}
+
 export function stepSim(s,input,p,dt,world=null){
  dt=clamp(dt,0,1/30);if(!dt)return s;
  if(dt>1/120+1e-9){const n=Math.ceil(dt*120);for(let i=0;i<n;i++)stepSim(s,input,p,dt/n,world);return s;}
@@ -72,10 +100,23 @@ export function stepSim(s,input,p,dt,world=null){
  const staticFront=weight*b/L/2,staticRear=weight*a/L/2,longitudinal=-p.mass*clamp(s.loadAcceleration||0,-45,45)*h/L/2;
  const rollFront=p.drive==='FWD'?.6:p.engineLocation==='rear'?.5:.55,lateralTotal=p.mass*clamp(sim.lateralG,-45,45)*h;
  const sideFront=lateralTotal*rollFront/(p.trackFront||1.55),sideRear=lateralTotal*(1-rollFront)/(p.trackRear||1.55);
- wheels.forEach((w,i)=>{const base=w.front?staticFront+longitudinal+aero*.21:staticRear-longitudinal+aero*.29;sim.load[i]=Math.max(0,base+(w.front?sideFront:sideRear)*(w.x<0?1:-1));});
- const compound=(p.tireGrip||1.08)>1.4?TIRE.slick:TIRE.road,surface=input.offRoad?.55:1,mu0=(p.tireGrip||1.08)*condition.grip*surface;
- const brakeFront=(p.brakeAxles?.front||p.brakeForce*.65||p.mass*15)/2*condition.braking,brakeRear=(p.brakeAxles?.rear||p.brakeForce*.35||p.mass*10)/2*condition.braking;
- const sinS=Math.sin(s.steer),cosS=Math.cos(s.steer),side=s.sideSpeed||0;
+ const frontBase=clamp(staticFront+longitudinal+aero*.21,0,(weight+aero)/2);
+ loadPair(sim.load,0,frontBase,sideFront);
+ loadPair(sim.load,2,(weight+aero)/2-frontBase,sideRear);
+ const compound=(p.tireGrip||1.08)>1.4?TIRE.slick:TIRE.road,mu0=(p.tireGrip||1.08)*condition.grip;
+ const totalBrake=((p.brakeAxles?.front??p.brakeForce*.65)+(p.brakeAxles?.rear??p.brakeForce*.35))*.5*condition.braking;
+ const bias=brakeBalance(p,input.brakeBias),brakeFront=totalBrake*bias,brakeRear=totalBrake-brakeFront;
+ const side=s.sideSpeed||0,tanSteer=Math.tan(s.steer);
+ let dirt=0;
+ for(let i=0;i<4;i++){
+  const w=wheels[i];
+  // Partial Ackermann steering: tighter turn radius on the inside front.
+  sim.steer[i]=w.front?Math.atan(tanSteer/(1+.76*w.x*tanSteer/L)):0;
+  sim.grip[i]=contactGrip(s,w,input);
+  if(sim.grip[i]<.8)dirt+=.25;
+ }
+ const relaxation=(compound===TIRE.slick?.28:.45);
+ const response=1-Math.exp(-dt*Math.max(5,speed)/relaxation);
  let sumForward=0,sumRight=0,sumMoment=0,frontUse=0,rearUse=0;
  const h2=dt/SUBSTEPS,heat=[0,0,0,0];
  for(let sub=0;sub<SUBSTEPS;sub++){
@@ -84,11 +125,14 @@ export function stepSim(s,input,p,dt,world=null){
   for(const [l,r] of [[0,1],[2,3]])if(driven[l]){const lockTorque=clamp((sim.omega[l]-sim.omega[r])*260,-1,1)*(60+(p.drive==='FWD'?.18:(p.tireGrip||1)>1.4?.5:.34)*Math.abs(axleTorque)*(share(l)+share(r)));diff[l]=-lockTorque;diff[r]=lockTorque;}
   for(let i=0;i<4;i++){
    const w=wheels[i],radius=(w.front?p.wheels?.fl:p.wheels?.rl)?.radius||p.radius;
-   const vf=s.speed+s.yawRate*w.x,vr=side-s.yawRate*w.y,c=w.front?cosS:1,sn=w.front?sinS:0;
+   const vf=s.speed+s.yawRate*w.x,vr=side-s.yawRate*w.y,c=Math.cos(sim.steer[i]),sn=Math.sin(sim.steer[i]);
    const u=vf*c-vr*sn,v=vf*sn+vr*c,reference=Math.max(Math.abs(u),2.5);
    const sideStatic=w.front?staticFront:staticRear,load=sim.load[i];
-   const mu=mu0*clamp(1-TIRE.loadSensitivity*(load/Math.max(sideStatic,1)-1),.7,1.12)*temperatureGrip(sim.temp[i],compound);
-   const tanAlpha=v/reference,sy=tanAlpha/Math.tan(compound.slipAngle);
+   const mu=mu0*sim.grip[i]*clamp(1-TIRE.loadSensitivity*(load/Math.max(sideStatic,1)-1),.7,1.12)*temperatureGrip(sim.temp[i],compound);
+   // Lateral carcass deformation builds over distance, not instantly at turn-in.
+   const tanAlpha=v/reference;
+   if(sub===0)sim.relaxedSlip[i]+=(clamp(tanAlpha,-3,3)-sim.relaxedSlip[i])*response;
+   const sy=sim.relaxedSlip[i]/Math.tan(compound.slipAngle);
    const force=omega=>{const kappa=(omega*radius-u)/reference,sx=kappa/compound.slipRatio,combined=Math.hypot(sx,sy),grip=combined>1e-6?mu*load*tireCurve(combined)/combined:0;return {kappa,combined,fx:grip*sx,fy:-grip*sy};};
    const now=force(sim.omega[i]);
    // Wheel spin, solved implicitly so it stays stable at low speed.
@@ -96,7 +140,13 @@ export function stepSim(s,input,p,dt,world=null){
    const torque=axleTorque*share(i)+diff[i]-now.fx*radius;
    let omega=sim.omega[i]+h2*torque/(inertia+h2*slope*radius);
    let brakeTorque=(w.front?brakeFront:brakeRear)*s.brakePressure*radius;if(!w.front&&handbrake)brakeTorque=Math.max(brakeTorque,load*mu*radius*1.7+400);
-   if(input.abs&&!handbrake&&Math.abs(u)>3&&now.kappa*Math.sign(u)<-compound.slipRatio*1.25)brakeTorque*=.25;
+   // A separate pressure cycle for each wheel on mixed surfaces.
+   if(input.abs&&!handbrake&&brakeTorque>0&&Math.abs(u)>3){
+    const slip=-now.kappa*Math.sign(u)/compound.slipRatio;
+    const rate=slip>1.05?-45:slip<.82?13:0;
+    sim.absPressure[i]=clamp(sim.absPressure[i]+rate*h2,.05,1);
+    brakeTorque*=sim.absPressure[i];
+   }else sim.absPressure[i]=1;
    const brakeStep=h2*brakeTorque/(inertia+h2*slope*radius);
    omega=Math.abs(omega)<=brakeStep?0:omega-Math.sign(omega)*brakeStep;
    sim.omega[i]=omega;const tire=force(omega);
@@ -111,7 +161,7 @@ export function stepSim(s,input,p,dt,world=null){
  sumForward/=SUBSTEPS;sumRight/=SUBSTEPS;sumMoment/=SUBSTEPS;
  for(let i=0;i<4;i++)sim.temp[i]=clamp(sim.temp[i]+dt*(heat[i]/SUBSTEPS/5200-(sim.temp[i]-TIRE.ambient)*(.02+speed*.0011)),TIRE.ambient,190);
  // Chassis: drag, rolling resistance, gradient.
- const resistance=.5*AIR*p.drag*speed*speed+weight*(input.offRoad?.1:.012);
+ const resistance=.5*AIR*p.drag*speed*speed+weight*(.012+.088*dirt);
  const grade=clamp(input.grade||0,-.4,.4);
  const net=sumForward-Math.sign(s.speed)*Math.min(resistance,p.mass*speed/dt)-weight*grade/Math.sqrt(1+grade*grade);
  const sin=Math.sin(s.yaw),cos=Math.cos(s.yaw),shape=p.collider||{hx:.9,hz:p.wheelbase/2+.7,cx:0,cz:0};
@@ -126,10 +176,10 @@ export function stepSim(s,input,p,dt,world=null){
  s.frontLoad=sim.load[0]+sim.load[1];s.rearLoad=sim.load[2]+sim.load[3];
  s.wheelspin+=(clamp(spin*4,0,3)-s.wheelspin)*(1-Math.exp(-dt*10));
  s.lockup=speed>3&&sim.omega.some((w,i)=>Math.abs(w)<.5&&sim.load[i]>50);s.stabilityActive=false;s.drift=0;s.driftHold=0;
- s.absActive=!!input.abs&&s.brakePressure>.3&&speed>3&&sim.slipRatio.some(k=>k*Math.sign(s.speed||1)<-compound.slipRatio*1.2);
+ s.absActive=sim.absPressure.some(pressure=>pressure<.99);
  s.brakeDeceleration=s.brakePressure>.01?Math.max(0,-Math.sign(s.speed)*s.acceleration):0;
  s.brakeHold=(brake>.05||handbrake)&&Math.hypot(vx,vz)<.2;
- if(s.brakeHold){vx=vz=0;s.yawRate=0;s.acceleration=0;s.loadAcceleration=0;sim.lateralG=0;}
+ if(s.brakeHold){sim.omega.fill(0);sim.relaxedSlip.fill(0);vx=vz=0;s.yawRate=0;s.acceleration=0;s.loadAcceleration=0;sim.lateralG=0;}
  else if(!throttle&&Math.hypot(vx,vz)<.02&&Math.abs(grade)<.01){vx=vz=0;s.yawRate=0;}
  const offset={x:cos*(shape.cx||0)+sin*(shape.cz||0),z:-sin*(shape.cx||0)+cos*(shape.cz||0)};
  const body=createBody({x:s.x+offset.x,z:s.z+offset.z,yaw:s.yaw,vx,vz,yawRate:s.yawRate,mass:p.mass,hx:shape.hx,hz:shape.hz,kind:'驾驶车辆',restitution:.12,friction:.48});body.invInertia=1/inertia;

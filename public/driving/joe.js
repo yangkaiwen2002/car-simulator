@@ -29,7 +29,11 @@ export function decodeJoe(buffer){
 }
 const geometries=new Map(),textures=new Map();
 export function updateJoeWheels(wheels,steering,config,maxSteer,state,dt){
-  for(const w of wheels){w.pivot.rotation.z=w.front?state.steer:0;w.spin.rotation.x-=state.speed/w.radius*dt;}
+  for(const [i,w] of wheels.entries()){
+   w.pivot.rotation.z=state.sim?.steer[w.axleIndex??i]??(w.front?state.steer:0);
+   const angularSpeed=state.sim?.omega[w.axleIndex??i]??state.speed/w.radius;
+   w.spin.rotation.x-=angularSpeed*dt;
+ }
   steering.rotation.z=state.steer/maxSteer*config['max-angle']*Math.PI/180;
 }
 async function geometry(url){if(!geometries.has(url))geometries.set(url,fetch(url).then(r=>{if(!r.ok)throw new Error(`模型加载失败 (${r.status})`);return r.arrayBuffer()}).then(decodeJoe).catch(e=>{geometries.delete(url);throw e}));return geometries.get(url);}
@@ -38,7 +42,7 @@ export async function loadVehicle(car,config,specs,onProgress=()=>{}){
   const root=new THREE.Group(),source=new THREE.Group();root.add(source);source.rotation.x=-Math.PI/2;
   const base=`./vehicles/cars/${car.id}/`;
   const asset=name=>`./vehicles/${name.includes('/')||name.startsWith('steering_')?'carparts/':'cars/'+car.id+'/'}${name}`;
-  const bodyMaterial=new THREE.MeshStandardMaterial({color:0xffffff,metalness:.48,roughness:.3,side:THREE.DoubleSide});
+  const bodyMaterial=new THREE.MeshPhysicalMaterial({clearcoat:.62,clearcoatRoughness:.17,color:0xffffff,metalness:.48,roughness:.3,side:THREE.DoubleSide});
   const paint=new THREE.Color(car.color);
   bodyMaterial.onBeforeCompile=shader=>{shader.uniforms.paint={value:paint};shader.fragmentShader='uniform vec3 paint;\n'+shader.fragmentShader;shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP\n vec4 texelColor = texture2D(map, vMapUv);\n diffuseColor *= vec4(mix(paint,texelColor.rgb,texelColor.a),1.0);\n #endif`);};
   const interiorMaterial=new THREE.MeshStandardMaterial({roughness:.88,metalness:.05,side:THREE.DoubleSide});
@@ -63,7 +67,7 @@ export async function loadVehicle(car,config,specs,onProgress=()=>{}){
     // Source rims are normalized to approximately one metre in diameter.
     rim.scale.set(dimensions.rim*(key.endsWith('r')?-1:1),dimensions.rim,dimensions.rim);spin.add(rim);
     const tire=new THREE.Mesh(new THREE.TorusGeometry((dimensions.radius+dimensions.rim/2)/2,(dimensions.radius-dimensions.rim/2)/2,10,36),new THREE.MeshStandardMaterial({color:0x111417,roughness:.95}));
-    tire.rotation.y=Math.PI/2;tire.scale.z=dimensions.width/((dimensions.radius-dimensions.rim/2)||.1);tire.castShadow=true;spin.add(tire);wheels.push({pivot,spin,front:key.startsWith('f'),radius:dimensions.radius});
+    tire.rotation.y=Math.PI/2;tire.scale.z=dimensions.width/((dimensions.radius-dimensions.rim/2)||.1);tire.castShadow=true;spin.add(tire);wheels.push({pivot,spin,axleIndex:['fl','fr','rl','rr'].indexOf(key),front:key.startsWith('f'),radius:dimensions.radius});
   }));
   const steeringConfig=config.steering;
   const steeringPivot=new THREE.Group();steeringPivot.position.fromArray(steeringConfig.position);if(car.id==='MI')steeringPivot.position.y-=.16;steeringPivot.rotation.set(...steeringConfig.rotation.map(v=>v*Math.PI/180));source.add(steeringPivot);

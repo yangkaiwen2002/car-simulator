@@ -163,3 +163,79 @@
 .tire-hud i { display: grid; place-items: center; width: 22px; height: 32px; border-radius: 5px; font-style: normal; font-size: 9px; font-weight: 800; color: #0c0d12; background: #4a8; }
 .compact-hud .tire-hud { display: none; }
 @media (max-width: 760px) { .tire-hud { left: -44px; bottom: 10px; gap: 8px 5px; padding: 5px; }.tire-hud i { width: 16px; height: 22px; font-size: 7px; } }
+
+/* Keep the road clear. The timing tower is one glass surface, with a lap progress strip. */
+.drive-ui .hud-btn,.drive-tools,.key-hints { border-radius:8px }
+.drive-ui .hud-btn { background:#0d1424bd; border-color:#ffffff30; min-height:34px }
+.drive-ui .hud-btn:hover { color:#fff; background:#111a2d }
+.drive-actions span { margin-left:0 }
+.timing-tower { background:#101827dd; border:1px solid #ffffff28; border-radius:12px; box-shadow:0 6px 24px #08112124 }
+.timing-title { background:linear-gradient(110deg,#26354a,#10182b); border-left:4px solid var(--accent); padding-left:10px }
+.timing-title span { color:#ffb786 }
+.timing-title b { color:#fff }
+.lap-progress { height:3px; background:#ffffff17 }
+.lap-progress i { display:block; width:var(--lap,0%); height:100%; background:var(--grad) }
+.sector-cell { border-radius:3px; border-top-width:2px }
+.challenge-summary { background:#ffffff09 }
+.challenge-summary b { color:#ffbb92 }
+.cluster-core strong { font-variant-numeric:tabular-nums }
+.tach-fill { stroke:#ff9d5c }
+.cluster::after {
+ content:''; position:absolute; inset:10%; pointer-events:none; border-radius:50%;
+ background:repeating-conic-gradient(from -135deg,#fff9 0deg 1deg,transparent 1deg 5deg);
+ mask:radial-gradient(closest-side,transparent 94%, black 94.5%) intersect,conic-gradient(from -135deg,#000 0 271deg,transparent 271deg);
+}
+.drive-ui #gear-number.gear { background:#ff9954; color:#141923; border-radius:3px; font-size:16px; line-height:1.1 }
+.drive-ui .redline #gear-number.gear { background:#ee352b; color:white }
+.drive-ui .minimap-ring { padding:0; display:block }
+.drive-ui .minimap-ring:disabled { opacity:1; cursor:default }
+.drive-ui .minimap-ring:hover:not(:disabled) { border-color:var(--accent) }
+.drive-ui .minimap-ring canvas { height:100% }
+.map-foot b,.map-foot span { white-space:nowrap }
+.map-foot b { overflow:hidden; text-overflow:ellipsis }
+@media (max-width:760px),(max-height:540px) {
+  .drive-ui .hud-btn { padding:6px; font-size:10px; gap:3px; min-height:30px; white-space:nowrap }
+  .drive-ui .drive-actions { gap:3px }
+  .drive-ui.compact-hud .minimap-ring { width:118px; height:118px }
+  .drive-ui #gear-number.gear { font-size:13px }
+  .drive-ui .cluster::after { display:none }
+}
+@media (max-width:580px) {
+ .drive-ui .drive-top { left:6px; right:6px; gap:2px }
+ .drive-ui .drive-actions span:not(#camera-label) { display:none }
+ .drive-ui #camera-button { max-width:72px; overflow:hidden }
+ .drive-ui .timing-tower { width:186px }
+ .drive-ui .skill-hud { left:auto; right:4px; transform:none; width:135px }
+ .drive-ui .skill-line b { font-size:20px }
+ .drive-ui .skill-timer { width:90px }
+}
+@media (max-width:760px) and (max-height:700px), (max-height:620px) {
+ .timing-tower .timing-legend,.timing-tower .timing-note,.timing-tower .lap-records,.timing-tower .lap-sectors { display:none }
+}
+
+/* A DOM-only composition overlay leaves downloaded frames clean. */
+#photo-mode { position:fixed; inset:0; pointer-events:none; color:white }
+.photo-top,.photo-panel { position:absolute; display:flex; align-items:center; gap:12px; z-index:1 }
+.photo-top { top:20px; left:var(--gutter); right:var(--gutter); justify-content:space-between }
+.photo-top strong { font-size:14px; letter-spacing:2px; font-style:italic; text-shadow:0 1px 8px #0009 }
+.photo-top i { color:#ff9954 }
+#photo-mode button,.photo-panel { pointer-events:auto }
+.photo-panel {
+  bottom:4vh; left:50%; transform:translateX(-50%); width:max-content; max-width:96vw; padding:10px;
+  justify-content:center; flex-wrap:wrap; font-size:12px; border-radius:16px; background:#0d1424e6;
+  backdrop-filter:blur(20px); border:1px solid #ffffff29;
+}
+.photo-panel>span { color:#c4d0e0; margin:0 10px }
+.photo-panel label { display:flex; align-items:center; gap:8px; white-space:nowrap }
+.photo-panel input { accent-color:var(--accent); width:118px }
+.photo-panel output { width:26px; font-variant-numeric:tabular-nums }
+.photo-panel .primary { min-width:auto; padding:12px 18px; border-radius:9px }
+.photo-guides { position:absolute; inset:0; background:linear-gradient(to right,#ffffff80 1px,transparent 1px) 0 0/33.3333% 100%,linear-gradient(to bottom,#ffffff80 1px,transparent 1px) 0 0/100% 33.3333% }
+@media(max-width:950px) { .photo-panel>span { display:none } }
+@media(max-width:760px),(max-height:540px) {
+ .photo-panel { gap:6px; padding:6px; bottom:12px }
+ .photo-panel .primary { font-size:12px; padding:10px }
+ .photo-panel input { width:84px }
+ .photo-top { top:12px; left:12px; right:12px; gap:6px }
+ .photo-top strong { font-size:10px; letter-spacing:0 }
+}
