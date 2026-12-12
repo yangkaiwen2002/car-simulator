@@ -7,6 +7,7 @@ import {createCollisionWorld,createBody} from '../public/driving/collision.js';
 import {createQualifying,GRID,trackStatus} from '../public/driving/qualifying.js';
 import {createTrafficPath,createTraffic} from '../public/driving/traffic.js';
 import {createRace,startingGrid} from '../public/driving/race.js';
+import {raceTowerPositions} from '../public/driving/qualifying-ui.js';
 import {CONSTRUCTORS} from '../public/driving/constructors.js';
 import {buildChassis} from '../public/driving/formula-body.js';
 
@@ -14,6 +15,14 @@ const route=buildRoute(JSON.parse(await readFile(new URL('../public/circuits/red
 const lap=time=>({valid:true,time,sectors:[time*.32,time*.35,time*.33]});
 const raceAt=(position,laps=1,world=createCollisionWorld())=>
   createRace(route,8,startingGrid('HAM',position),'HAM',laps,105,world);
+
+test('compact race standings follow the player while retaining the leader and adjacent cars',()=>{
+  assert.deepEqual(raceTowerPositions(10,22,false),[1,2,3,8,9,10,11,12]);
+  assert.deepEqual(raceTowerPositions(10,22,true),[1,9,10,11]);
+  assert.deepEqual(raceTowerPositions(1,22,true),[1,2]);
+  assert.deepEqual(raceTowerPositions(2,22,true),[1,2,3]);
+  assert.deepEqual(raceTowerPositions(22,22,true),[1,21,22]);
+});
 
 test('each team has a distinct player and opponent chassis even without the paint and lettering',()=>{
   assert.deepEqual(new Set(CONSTRUCTORS.map(c=>c.team)),new Set(GRID.map(d=>d.team)));

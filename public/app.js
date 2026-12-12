@@ -6,7 +6,7 @@ import {createRace,startingGrid} from './driving/race.js';
 import {createTraffic} from './driving/traffic.js';
 import {createFieldView} from './driving/field-view.js';
 import {createPitBay} from './driving/pit-bay.js';
-import {updateQualifying,showClassification,setupSeats,updateRace,showRaceBoard,updatePitWall} from './driving/qualifying-ui.js?v=0.16.0';
+import {updateQualifying,showClassification,setupSeats,updateRace,showRaceBoard,updatePitWall} from './driving/qualifying-ui.js?v=0.16.1';
 import {createPhotoCamera,downloadPhoto} from './driving/photo.js?v=0.15.0';
 import {PERIODS,validPeriod,updateReflections} from './driving/atmosphere.js?v=0.15.0';
 import {addContactShadow} from './driving/surfaces.js?v=0.15.0';
