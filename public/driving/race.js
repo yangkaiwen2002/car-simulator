@@ -1,6 +1,7 @@
 import {GRID} from './qualifying.js?v=0.16.0';
 import {createTrafficPath} from './traffic.js';
 import {createBody} from './collision.js';
+import {createRaceTiming} from './race-timing.js';
 
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const mod=(x,n)=>(x%n+n)%n;
@@ -24,16 +25,19 @@ export function createRace(route,halfWidth,grid,seat,laps,target,world){
   const path=createTrafficPath(route,halfWidth),L=route.length;
   const race={laps,grid,route,seat};
   const factor=clamp(path.referenceTime/target,.28,1.15);
+  const closeCars=[],closeGaps=[];
   function pose(car){
     Object.assign(car,path.locate(car.d,car.side));
     car.yaw+=Math.atan2(car.lateral,Math.max(car.speed,15));
     car.progress=mod(car.d,L);
   }
   function reset(){
+    closeCars.length=closeGaps.length=0;
+    race.timing=createRaceTiming(L);
     race.elapsed=0;race.countdown=6.15;race.finished=false;race.flag=false;race.classified=false;
     race.rows=grid.map((driver,i)=>{
       const car={driver,slot:i+1,player:driver.code===seat,d:-10-i*8,side:i%2?2.5:-2.5,
-        speed:0,lateral:0,pass:0,completed:0,finish:null,lastCross:0,best:null,last:null,
+        speed:0,lateral:0,pass:0,completed:0,finish:null,lastCross:0,best:null,last:null,timing:race.timing.driver(),
         reaction:.14+(driver.number%13)*.018,pace:factor*(1.02-i*.0028+Math.sin(driver.number*4)*.023)};
       pose(car);
       return car;
@@ -46,14 +50,20 @@ export function createRace(route,halfWidth,grid,seat,laps,target,world){
   function lights(dt){
     race.countdown=Math.max(0,race.countdown-dt);
   }
+  // Lane changes, side clearance and emergency braking use the same
+  // neighbours. Reuse scratch storage across sequential driver updates.
   function drive(car,dt){
     if(car.finish!==null||race.elapsed<car.reaction)return;
     let goal=path.targetSpeed(car.d)*car.pace;
     let lane=path.point(car.d+Math.min(20,car.speed*.32)).offset*.7;
-    let ahead=null,gap=60;
+    let ahead=null,gap=60,closeCount=0;
     for(const other of race.rows){
       if(other===car||other.finish!==null)continue;
       const distance=signedGap(other.d,car.d,L);
+      if(Math.abs(distance)<8){
+        closeCars[closeCount]=other;
+        closeGaps[closeCount++]=distance;
+      }
       if(distance>0&&distance<gap&&Math.abs(other.side-car.side)<3.1){
         ahead=other;gap=distance;
       }
@@ -62,29 +72,36 @@ export function createRace(route,halfWidth,grid,seat,laps,target,world){
     if(ahead&&gap<40&&(car.speed>ahead.speed-2||gap<10)){
       if(!car.pass)car.pass=ahead.side>0?-1:1;
       const proposed=clamp(ahead.side+car.pass*3.05,-path.edge,path.edge);
-      const blocked=race.rows.some(r=>r!==car&&r.finish===null&&
-        Math.abs(signedGap(r.d,car.d,L))<8&&Math.abs(r.side-proposed)<2.25);
+      let blocked=false;
+      for(let i=0;i<closeCount;i++){
+        if(Math.abs(closeCars[i].side-proposed)<2.25){blocked=true;break;}
+      }
       if(!blocked&&(car.d>0||ahead.speed<2&&race.elapsed>1))lane=proposed;
       if(Math.abs(ahead.side-car.side)<2.25){
         const following=ahead.speed+Math.max(0,gap-7)*.8;
         goal=Math.min(goal,gap<6.8?Math.max(0,ahead.speed-3):following);
       }
     }else car.pass=0;
-    for(const other of race.rows){
-      if(other===car||other.finish!==null||Math.abs(signedGap(other.d,car.d,L))>5.5)continue;
+    for(let i=0;i<closeCount;i++){
+      if(Math.abs(closeGaps[i])>5.5)continue;
+      const other=closeCars[i];
       const left=car.side===other.side?car.slot<other.slot:car.side<other.side;
       lane=left?Math.min(lane,other.side-2.28):Math.max(lane,other.side+2.28);
     }
     car.lateral=clamp((clamp(lane,-path.edge,path.edge)-car.side)*2.1,-4.3,4.3);
     const proposed=car.side+car.lateral*dt;
-    if(race.rows.some(r=>r!==car&&r.finish===null&&Math.abs(signedGap(r.d,car.d,L))<5.5&&
-      Math.abs(proposed-r.side)<2.12&&Math.abs(proposed-r.side)<Math.abs(car.side-r.side)))car.lateral=0;
+    for(let i=0;i<closeCount;i++){
+      const other=closeCars[i],clearance=Math.abs(proposed-other.side);
+      if(Math.abs(closeGaps[i])<5.5&&clearance<2.12&&clearance<Math.abs(car.side-other.side)){
+        car.lateral=0;break;
+      }
+    }
     car.side+=car.lateral*dt;
     const acceleration=Math.max(3,11.5-car.speed*.112);
     car.speed+=clamp(goal-car.speed,-21*dt,acceleration*dt);
-    for(const other of race.rows){
-      if(other===car||other.finish!==null||Math.abs(other.side-car.side)>2.08)continue;
-      const room=signedGap(other.d,car.d,L);
+    for(let i=0;i<closeCount;i++){
+      if(Math.abs(closeCars[i].side-car.side)>2.08)continue;
+      const room=closeGaps[i];
       if(room>0&&room<7)car.speed=Math.min(car.speed,Math.max(0,(room-5.65)/dt));
     }
     car.d+=car.speed*dt;
@@ -146,6 +163,7 @@ export function createRace(route,halfWidth,grid,seat,laps,target,world){
       }
       const old=car.player?prev:car.d;
       if(!car.player)drive(car,dt);
+      race.timing.record(car,old,race.elapsed,dt);
       const line=(car.completed+1)*L;
       if(old<line&&car.d>=line)crossings.push({car,time:race.elapsed-dt*(car.d-line)/(car.d-old)});
     }
@@ -153,6 +171,9 @@ export function createRace(route,halfWidth,grid,seat,laps,target,world){
     for(const {car,time} of crossings){
       car.completed++;car.last=time-car.lastCross;car.lastCross=time;
       car.best=Math.min(car.best??Infinity,car.last);
+      if(car.last<(race.timing.fastest?.time??Infinity)){
+        race.timing.fastest={driver:car.driver,time:car.last};
+      }
       if(car.completed>=laps)race.flag=true;
       if(race.flag){car.finish=time;car.rollout=0;}
     }

@@ -10,6 +10,12 @@ export function createEffects(scene){
   vertexShader:'attribute vec3 look;uniform float scale;varying vec2 vLook;void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=look.x*scale/max(.1,-mv.z);vLook=look.yz;}',
   fragmentShader:'varying vec2 vLook;void main(){float d=length(gl_PointCoord-.5)*2.0;float a=smoothstep(1.0,.15,d)*vLook.x;if(a<.004)discard;gl_FragColor=vec4(mix(vec3(.93,.94,.96),vec3(.62,.55,.42),vLook.y),a);}'});
  const points=new THREE.Points(geometry,material);points.frustumCulled=false;points.renderOrder=3;scene.add(points);
+ // Project world-space puffs using the current render pass. The rear camera
+ // draws to a much smaller texture and uses a different focal length.
+ points.onBeforeRender=(renderer,scene,camera)=>{
+  const height=renderer.getRenderTarget()?.height??renderer.domElement.height;
+  material.uniforms.scale.value=height*camera.projectionMatrix.elements[5]*.5;
+ };
  let next=0;
  function emit(x,y,z,vx,vz,strength,dust){const slot=next,p=particles[slot];next=(next+1)%PARTICLES;p.life=p.max=.7+Math.random()*.8;p.vx=vx+(Math.random()-.5)*1.4;p.vz=vz+(Math.random()-.5)*1.4;p.vy=.5+Math.random()*.9;p.size=.5+Math.random()*.4;p.dust=dust?1:0;p.strength=strength;const i=slot*3;positions[i]=x;positions[i+1]=y;positions[i+2]=z;}
  // Skid marks: a ring buffer of ground quads, one strip per wheel.
@@ -26,8 +32,7 @@ export function createEffects(scene){
  return {
   clear(){skidPositions.fill(0);skidGeometry.attributes.position.needsUpdate=true;trails.fill(null);for(const p of particles)p.life=0;look.fill(0);geometry.attributes.look.needsUpdate=true;},
   // Call once per rendered frame while driving.
-  update(dt,{state,vehicle,camera,viewportHeight,offRoad=false,handbrake=false,enabled=true}){
-   material.uniforms.scale.value=viewportHeight/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov)/2));
+  update(dt,{state,vehicle,offRoad=false,handbrake=false,enabled=true}){
    const speed=Math.hypot(state.speed,state.sideSpeed||0),ground=(state.groundHeight||0)+.03;
    if(enabled&&dt>0&&vehicle?.wheels){
     const rear=clamp(Math.max((Math.abs(state.rearSlip||0)-.1)*5,(state.wheelspin||0)*.8,handbrake&&speed>4?.9:0),0,1)*(speed>2.5||state.wheelspin>.2?1:0);
