@@ -143,9 +143,15 @@ test('lights hold the grid, a jump is rejected, two actual laps finish and retry
   assert.ok(r.classified&&r.cars.every(c=>c.finish!==null));
   assert.equal(r.you.finish,finish);
   assert.equal(r.position,1);
+  assert.equal(r.timing.fastest.driver.code,'HAM');
+  assert.equal(r.timing.fastest.time,r.you.best);
+  assert.equal(r.you.timing.previous.length,3);
   assert.ok(r.rows.every((c,i)=>!i||c.finish>=r.rows[i-1].finish));
   r.reset();
   assert.ok(!r.finished&&!r.flag&&r.countdown>0);
+  assert.equal(r.timing.fastest,null);
+  assert.equal(r.you.timing.latest,-1);
+  assert.deepEqual(r.you.timing.previous,[]);
   assert.equal(r.position,10);assert.equal(r.you.completed,0);
 });
 

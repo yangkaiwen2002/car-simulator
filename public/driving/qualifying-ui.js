@@ -1,5 +1,6 @@
 import {formatLap} from './circuit-data.js?v=0.10.1';
 import {GRID,remainingClock,splitColor,trackStatus} from './qualifying.js?v=0.16.0';
+import {formatRaceGap,raceSplits} from './race-timing.js';
 
 const $=id=>document.getElementById(id);
 const compactTower=()=>innerWidth<760||innerHeight<670||$('drive-ui').classList.contains('compact-hud');
@@ -109,7 +110,7 @@ export function updateQualifying(q,timer){
   $('q-delta').className=Number.isFinite(delta)?delta<=0?'gain':'loss':'';
   const hold=q.last&&timer.time<6;
   const values=hold?q.last.sectors:timer.sectors;
-  document.querySelectorAll('.q-splits div').forEach((cell,i)=>{
+  document.querySelectorAll('#q-live .q-splits div').forEach((cell,i)=>{
     const personal=hold?q.last.prior[i]:you.sectors[i];
     cell.className=splitColor(values[i],personal,q.bestSectors[i],hold?q.last.valid:timer.valid);
     cell.querySelector('b').textContent=Number.isFinite(values[i])?values[i].toFixed(3):'—';
@@ -219,7 +220,42 @@ export function raceTowerPositions(position,total,compact){
   }
   return positions;
 }
-export function updateRace(r){
+export const gapModes={interval:'前车间隔',leader:'距榜首',distance:'距你米数'};
+export function raceMark(r,position,mode){
+  const car=r.rows[position-1];
+  if(mode==='distance')return car===r.you?'你':car.finish!==null?'完赛':metres(car.d-r.you.d);
+  if(position===1)return '领跑';
+  if(car.finish!==null)return '完赛';
+  const ahead=r.rows[mode==='leader'?0:position-2];
+  return formatRaceGap(r.timing.gap(ahead,car));
+}
+
+// Reuse the driver elements while the order holds. Most frames only the
+// gap changes, and swapping places should not rebuild the entire tower.
+const liveRows=new WeakMap();
+function updateStandings(r,mode){
+  const container=$('r-rows');
+  const list=[];
+  let prev=0,changed=false;
+  for(const p of raceTowerPositions(r.position,r.rows.length,compactTower())){
+    const car=r.rows[p-1];
+    if(!liveRows.has(car)){
+      const el=raceRow(car,p,'');
+      liveRows.set(car,{el,rank:el.querySelector('.q-rank'),mark:el.querySelector('.q-mark')});
+    }
+    const {el,rank,mark}=liveRows.get(car);
+    if(rank.textContent!==String(p))rank.textContent=p;
+    const text=raceMark(r,p,mode);
+    if(mark.textContent!==text)mark.textContent=text;
+    el.classList.toggle('q-jump',p>prev+1);
+    el.classList.toggle('q-leader',p===1);
+    if(container.children[list.length]!==el)changed=true;
+    list.push(el);prev=p;
+  }
+  if(changed||container.childElementCount!==list.length)container.replaceChildren(...list);
+}
+
+export function updateRace(r,mode='interval'){
   const {rows,you,position,laps,countdown,elapsed}=r;
   $('start-lights').hidden=countdown<=0;
   if(countdown>0)Array.from($('start-lights').children).forEach((light,i)=>{
@@ -233,20 +269,27 @@ export function updateRace(r){
   $('r-time').textContent=formatLap(elapsed-you.lastCross);
   $('r-status').textContent=countdown>0?'熄灯发车':r.flag?'方格旗':you.completed===laps-1?'最后一圈':'正赛';
   $('r-best').textContent=lap(you.best);
+  $('r-last').textContent=lap(you.last);
+  const splits=raceSplits(r);
+  for(const [i,cell] of Array.from($('r-splits').children).entries()){
+    const {time,color}=splits[i];
+    const text=time===null?'—':time.toFixed(3);
+    if(cell.className!==color)cell.className=color;
+    if(cell.lastElementChild.textContent!==text)cell.lastElementChild.textContent=text;
+  }
+  const fastest=r.timing.fastest;
+  const band=$('r-fastest');
+  band.hidden=!fastest;
+  if(fastest){
+    band.querySelector('strong').textContent=fastest.driver.code;
+    band.querySelector('b').textContent=lap(fastest.time);
+  }
   const gain=you.slot-position;
   $('r-change').textContent=gain>0?'▲ '+gain:gain<0?'▼ '+(-gain):'—';
   $('r-change').className=gain>0?'up':gain<0?'danger':'';
   $('r-count').textContent='P'+position+' / '+rows.length;
-  const list=[];
-  let prev=0;
-  for(const p of raceTowerPositions(position,rows.length,compactTower())){
-    const car=rows[p-1];
-    const text=car===you?'你':car.finish!==null?'完赛':metres(car.d-you.d);
-    const item=raceRow(car,p,text);
-    if(p>prev+1)item.classList.add('q-jump');
-    list.push(item);prev=p;
-  }
-  $('r-rows').replaceChildren(...list);
+  $('r-gap-label').textContent=gapModes[mode];
+  updateStandings(r,mode);
 }
 function raceResults(r,track){
   const {rows,you,position,finished}=r;
@@ -259,11 +302,11 @@ function raceResults(r,track){
   const leader=rows[0],list=$('q-standings');
   const scroll=list.scrollTop;
   list.replaceChildren(...rows.map((car,i)=>{
-    let gap=i===0?'LEADER':metres(leader.d-car.d);
+    let gap=i===0?'LEADER':formatRaceGap(r.timing.gap(leader,car));
     if(finished&&car.finish===null)gap=r.classified?'未完赛':'在赛道';
-    else if(car.completed<leader.completed-1||car.finish!==null&&car.completed<leader.completed)gap='+'+(leader.completed-car.completed)+' 圈';
-    else if(i&&car.finish!==null)gap=signed(car.finish-leader.finish);
-    return raceRow(car,i+1,lap(car.best),gap);
+    const el=raceRow(car,i+1,lap(car.best),gap);
+    el.classList.toggle('r-fastest',car.driver===r.timing.fastest?.driver);
+    return el;
   }));
   list.scrollTop=scroll;
 }
